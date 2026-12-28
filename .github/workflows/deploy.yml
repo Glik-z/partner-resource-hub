@@ -1,9 +1,8 @@
 name: Deploy to GitHub Pages
 
+# 只在合并到 main（push）和手动触发时部署；PR 不触发，避免和门禁检查纠缠
 on:
   push:
-    branches: [main]
-  pull_request:
     branches: [main]
   workflow_dispatch:
 
@@ -40,16 +39,12 @@ jobs:
         env:
           BASE_PATH: ${{ vars.BASE_PATH || '/partner-resource-hub/' }}
 
-      # 只有部署时才需要上传产物，PR 校验构建完成即可
       - name: Upload artifact
-        if: github.event_name != 'pull_request'
         uses: actions/upload-pages-artifact@v3
         with:
           path: docs/.vitepress/dist
 
   deploy:
-    # PR 只做测试/构建校验，不部署；合并到 main（push）及手动触发时才部署
-    if: github.event_name != 'pull_request'
     needs: build
     environment:
       name: github-pages
