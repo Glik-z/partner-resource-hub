@@ -4,3 +4,4 @@ docs/.vitepress/dist/
 docs/.vitepress/.temp/
 *.log
 .DS_Store
+*.csv

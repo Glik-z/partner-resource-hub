@@ -80,8 +80,6 @@ docs/solutions/nacos-cluster/
     └── terraform.zip
 ```
 
-> 不再支持旧版单文件资源（`<slug>.zh.md` / `<slug>.en.md`）。所有资源都必须使用上述目录结构。
-
 - 中文页面：`/solutions/nacos-cluster/`
 - 英文页面：`/en/solutions/nacos-cluster/`
 - 两种语言在页面右上角自动互链，相关推荐也保持当前语言。
@@ -105,14 +103,15 @@ docs/solutions/nacos-cluster/
 
 中英文文件都必须包含：
 
-| 字段 | 必填 | 说明 |
-| --- | --- | --- |
-| `title` | 是 | 文章标题 |
-| `date` | 是 | 发布日期，格式 `YYYY-MM-DD`，中英文需一致，列表按日期倒序 |
-| `tags` | 是 | 标签数组，如 `[AI, 大模型]`，也可写成多行 `-` 列表 |
-| `excerpt` | 是 | 摘要，展示在卡片与文章头部，同时作为页面描述 |
-| `link` | 否 | 官方资源链接 |
-| `linkText` | 否 | 官方链接按钮文案，中文默认「查看官方资源」，英文默认「View official resource」 |
+| 字段       | 必填 | 说明                                                                                                                           |
+| ---------- | ---- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `title`    | 是   | 文章标题                                                                                                                       |
+| `date`     | 是   | 发布日期，格式 `YYYY-MM-DD`，中英文需一致，列表按日期倒序                                                                      |
+| `tags`     | 是   | 标签数组，如 `[AI, 大模型]`，也可写成多行 `-` 列表                                                                             |
+| `excerpt`  | 是   | 摘要，展示在卡片与文章头部，同时作为页面描述                                                                                   |
+| `link`     | 否   | 官方资源链接                                                                                                                   |
+| `linkText` | 否   | 官方链接按钮文案，中文默认「查看官方资源」，英文默认「View official resource」                                                 |
+| `related`  | 否   | 关联资源 slug 数组，如 `[nacos-cluster, example-cloud-cost-estimator]`；仅在明确声明时才在页面底部展示「相关资源」，默认不展示 |
 
 示例：
 
@@ -175,6 +174,3 @@ linkText: 查看示例仓库
 
 - 文档框架：`vitepress@1.6.4`
 - PPTX 预览：`@aiden0z/pptx-renderer@1.4.0`（通过 npm 依赖安装，页面按需动态加载浏览器构建）
-- PPTX 渲染器许可证与第三方声明见 [licenses/pptx-renderer/LICENSE](licenses/pptx-renderer/LICENSE)、[licenses/pptx-renderer/THIRD_PARTY_NOTICES.md](licenses/pptx-renderer/THIRD_PARTY_NOTICES.md) 及 `licenses/pptx-renderer/licenses/`。
-
-项目自身许可证详见 [LICENSE](LICENSE)。

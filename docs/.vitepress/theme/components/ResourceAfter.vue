@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { withBase } from 'vitepress';
+import { withBase, useData } from 'vitepress';
 import { data as contentData } from '../../data/resources.data';
 import { categoryName, formatDate, type Lang } from '../utils';
 
@@ -9,6 +9,8 @@ const props = defineProps<{
   translation: any;
   lang: Lang;
 }>();
+
+const { frontmatter } = useData();
 
 const t = computed(() =>
   props.lang === 'zh'
@@ -28,11 +30,16 @@ const t = computed(() =>
       }
 );
 
-const related = computed(() =>
-  contentData.resources
-    .filter((r: any) => r.category === props.resource.category && r.slug !== props.resource.slug)
-    .slice(0, 3)
-);
+const related = computed(() => {
+  // 默认不展示相关资源；仅当 Markdown front matter 显式声明 related: [slug, ...] 时才展示
+  const declared = frontmatter.value?.related;
+  if (!Array.isArray(declared) || declared.length === 0) return [];
+  return declared
+    .filter((slug: string) => slug && slug !== props.resource.slug)
+    .map((slug: string) => contentData.resources.find((r: any) => r.slug === slug))
+    .filter(Boolean)
+    .slice(0, 6);
+});
 
 function rtr(resource: any) {
   return resource.translations[props.lang] || resource.translations.en;
