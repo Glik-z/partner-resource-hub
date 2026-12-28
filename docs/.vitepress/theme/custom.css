@@ -476,25 +476,10 @@
   transition: transform 0.28s cubic-bezier(0.22, 0.61, 0.36, 1), box-shadow 0.28s ease, border-color 0.28s ease;
 }
 
-.prh-card::before {
-  content: "";
-  position: absolute;
-  inset: 0 0 auto 0;
-  height: 3px;
-  border-radius: var(--prh-radius) var(--prh-radius) 0 0;
-  background: linear-gradient(90deg, var(--prh-brand), var(--prh-accent));
-  opacity: 0;
-  transition: opacity 0.28s ease;
-}
-
 .prh-card:hover {
   transform: translateY(-4px);
   border-color: var(--prh-border-strong);
   box-shadow: var(--prh-card-shadow-hover);
-}
-
-.prh-card:hover::before {
-  opacity: 1;
 }
 
 .prh-card-top {
@@ -1380,4 +1365,10 @@
   .prh-doc-top .prh-post-header {
     padding-inline: 18px;
   }
+}
+
+/* Markdown 正文加粗统一为字重 700 */
+.vp-doc strong,
+.vp-doc b {
+  font-weight: 700;
 }
