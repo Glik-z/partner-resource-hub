@@ -3,6 +3,8 @@ name: Deploy to GitHub Pages
 on:
   push:
     branches: [main]
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -11,14 +13,11 @@ permissions:
   id-token: write
 
 concurrency:
-  group: pages
+  group: pages-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
-  deploy:
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+  build:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -28,17 +27,37 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 20
+          cache: npm
 
-      - name: Build resource manifest
-        run: node scripts/build-manifest.mjs
+      - name: Install dependencies
+        run: npm ci
 
-      - name: Configure Pages
-        uses: actions/configure-pages@v5
+      - name: Run content tests
+        run: npm test
 
+      - name: Build site
+        run: npm run build
+        env:
+          BASE_PATH: ${{ vars.BASE_PATH || '/partner-resource-hub/' }}
+
+      # 只有部署时才需要上传产物，PR 校验构建完成即可
       - name: Upload artifact
+        if: github.event_name != 'pull_request'
         uses: actions/upload-pages-artifact@v3
         with:
-          path: .
+          path: docs/.vitepress/dist
+
+  deploy:
+    # PR 只做测试/构建校验，不部署；合并到 main（push）及手动触发时才部署
+    if: github.event_name != 'pull_request'
+    needs: build
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
 
       - name: Deploy to GitHub Pages
         id: deployment

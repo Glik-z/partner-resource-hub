@@ -2,13 +2,19 @@
   "name": "partner-resource-hub",
   "version": "1.0.0",
   "private": true,
-  "description": "海外伙伴资源中心：以 Markdown 驱动的 GitHub Pages 静态资源博客",
+  "description": "海外伙伴资源中心：基于 VitePress 的中英双语资源站点",
   "type": "module",
   "scripts": {
-    "test": "node --test",
-    "dev": "node scripts/serve.mjs",
-    "build": "node scripts/build-manifest.mjs",
-    "preview": "node scripts/serve.mjs"
+    "dev": "node scripts/validate-content.mjs && vitepress dev docs",
+    "build": "node scripts/validate-content.mjs && vitepress build docs",
+    "preview": "vitepress preview docs",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@aiden0z/pptx-renderer": "1.4.0"
+  },
+  "devDependencies": {
+    "vitepress": "1.6.4"
   },
   "engines": {
     "node": ">=20"
