@@ -1,63 +1,75 @@
 # partner-resource-hub
 
-海外伙伴资源中心，汇聚各类解决方案、Demo、迁移指导、工具等。
+海外伙伴资源中心，汇集解决方案、Demo、迁移指导与工具等。
 
-本站是一个 **Markdown 驱动的博客式静态站点**：每篇资源提供中英文两个 `.md` 文件，页面按浏览器语言优先级自动选择展示语言（匹配不到时使用英文），并支持手动切换。页面实时读取 Markdown 并渲染为文章，支持目录、代码复制、相关文章推荐、分类筛选与搜索。纯静态部署在 GitHub Pages，无需数据库与后端。
+本站基于 **VitePress 1.6.4** 静态生成：每篇资源以 Markdown 编写，提供中英文两个版本，构建时生成静态页面并输出 `sitemap.xml`。中文站点位于根路径 `/`，英文站点位于 `/en/`。
 
 ## 目录结构
 
 ```text
 .
-├── index.html                     # 首页：Hero + 文章列表 + 分类筛选 + 搜索
-├── post.html                      # 文章详情页：post.html?slug=<文件名>
-├── content/
-│   ├── manifest.json              # 自动生成的资源索引（勿手动修改）
-│   ├── solutions/                 # 解决方案（category: solution）
-│   ├── demos/                     # Demo（category: demo）
-│   ├── migration/                 # 迁移指导（category: migration）
-│   └── tools/                     # 工具（category: tool）
-│       └── <slug>.zh.md / <slug>.en.md   # 每篇资源提供中英文两个版本
-├── assets/
-│   ├── css/style.css              # 全站样式（含深色模式、文章排版、响应式）
-│   ├── js/
-│   │   ├── shared.js              # 公共逻辑：多语言、主题、导航、卡片模板、工具函数
-│   │   ├── home.js                # 首页：加载索引、筛选、搜索
-│   │   └── post.js                # 文章页：解析 Markdown、目录、代码复制、相关文章
-│   └── vendor/
-│       ├── marked.min.js          # Markdown 解析器（marked v15，MIT）
-│       └── marked.LICENSE.md
+├── docs/
+│   ├── .vitepress/
+│   │   ├── config.mts              # VitePress 配置：locales、base、rewrites、sitemap、主题
+│   │   ├── content-md.mjs          # Markdown 插件：资源链接/图片/附件/PPTX 重写
+│   │   ├── project-assets.mjs      # 项目目录内 images/、files/ 的原位服务与输出
+│   │   ├── data/resources.data.ts  # 构建时扫描内容，生成首页/附件/推荐数据
+│   │   └── theme/                  # 自定义主题：首页、资源页头部/附件/推荐、PPTX、灯箱
+│   ├── index.md                    # 中文首页
+│   ├── en/index.md                 # 英文首页
+│   ├── public/                     # logo.svg、.nojekyll
+│   ├── solutions/                  # 解决方案（category: solution）
+│   ├── demos/                      # Demo（category: demo）
+│   ├── migration/                  # 迁移指导（category: migration）
+│   └── tools/                      # 工具（category: tool）
 ├── scripts/
-│   ├── build-manifest.mjs         # 扫描 Markdown 生成 content/manifest.json
-│   └── serve.mjs                  # 本地预览服务器（自动监听 md 变更重建索引）
-├── .github/workflows/pages.yml    # GitHub Actions 自动构建并部署 Pages
+│   ├── content.mjs                 # 内容扫描、校验、路由重写
+│   └── validate-content.mjs        # 校验入口
+├── tests/projects.test.mjs         # 内容校验与外链/路由测试
+├── licenses/pptx-renderer/         # PPTX 渲染依赖的许可证与第三方声明
+├── .github/workflows/pages.yml     # GitHub Actions 构建并部署 Pages
 ├── package.json
-├── .nojekyll
 └── README.md
 ```
 
-## 本地预览
+## 本地开发
 
-需要 Node.js 20+，无需安装任何依赖：
+需要 Node.js 20+。
 
 ```bash
+npm install
 npm run dev
 ```
 
-打开 <http://localhost:8000> 即可。开发服务器会：
+默认 base 为 `/partner-resource-hub/`，开发服务器地址通常是：
 
-- 启动时自动生成 `content/manifest.json`
-- 监听 `content/` 目录，新增或修改 Markdown 后自动重建索引，刷新浏览器即可看到更新
+- 中文首页：<http://localhost:5173/partner-resource-hub/>
+- 英文首页：<http://localhost:5173/partner-resource-hub/en/>
+- 示例资源：<http://localhost:5173/partner-resource-hub/solutions/nacos-cluster/>
 
-换端口：`npm run dev -- 8080`。
+其他命令：
 
-> 注意：页面通过 `fetch` 读取 Markdown，不能直接双击 `index.html` 以 `file://` 方式打开（会提示加载失败），请使用本地服务器。
+```bash
+npm test          # 运行内容扫描与校验逻辑测试
+npm run build     # 校验内容并构建静态站点到 docs/.vitepress/dist
+npm run preview   # 本地预览构建产物
+```
 
-## 新增一个双语项目（推荐）
+部署在自定义域名或用户主页（如 `https://<user>.github.io/`）时，可通过环境变量覆盖 base：
 
-将 [Nacos 示例目录](content/solutions/nacos-cluster/) 复制到所需分类下，使用全站唯一的文件夹名。无需封面，图片和附件目录都可省略。
+```bash
+BASE_PATH=/ npm run build
+BASE_PATH=/my-repo/ npm run build
+```
+
+## 新增资源
+
+### 项目目录结构
+
+每个资源都是一个目录，采用与 `nacos-cluster` 示例一致的目录结构。将示例项目 `docs/solutions/nacos-cluster/` 复制到对应分类目录，使用全站唯一的文件夹名。图片和附件与 README 放在同一项目目录下，中英文共用：
 
 ```text
-content/solutions/nacos-cluster/
+docs/solutions/nacos-cluster/
 ├── README.zh.md
 ├── README.en.md
 ├── images/
@@ -68,7 +80,13 @@ content/solutions/nacos-cluster/
     └── terraform.zip
 ```
 
-两份 README 共用一个网址 `post.html?slug=nacos-cluster`。沿用下面的文档头格式，两篇各填 `title`、`date`、`excerpt`、`tags`，日期需一致。上传前请备齐两个语言版本，构建不调用翻译服务。
+> 不再支持旧版单文件资源（`<slug>.zh.md` / `<slug>.en.md`）。所有资源都必须使用上述目录结构。
+
+- 中文页面：`/solutions/nacos-cluster/`
+- 英文页面：`/en/solutions/nacos-cluster/`
+- 两种语言在页面右上角自动互链，相关推荐也保持当前语言。
+
+在 README 中直接使用相对路径：
 
 ```md
 ![架构图](./images/architecture.png)
@@ -78,25 +96,25 @@ content/solutions/nacos-cluster/
 [下载示例](./files/terraform.zip)
 ```
 
-- 图片和附件路径相对于当前 README，文件名大小写要与 Git 记录一致。带空格的路径可以写为 `[方案](<./files/项目 介绍.pptx>)`。
-- 将 PPTX 链接单独写成一段，正文会自动加载并展示第一页，支持翻页、全屏和下载。仅放在 `files/` 的 PPTX 只提供下载。复杂字体和动画请下载原件查看。
-- 网站自动列出 `files/` 下的公开附件。两种语言共用一份，所有提交的文件都会公开，请在提交前检查。
-- 站内互链可以用 `[另一个项目](../other-project/README.zh.md)`。网站按当前界面语言打开目标。
-- `npm test` 可检查新旧目录兼容性和附件校验逻辑。`npm run build` 生成索引，检查语言、日期、项目名和 Markdown 引用的本地图片及附件。运行 `npm run dev` 后访问 `http://localhost:8000/post.html?slug=nacos-cluster&lang=zh`，切换语言核对两篇文档。提交项目目录和更新后的索引。
+- 独立成段的 PPTX 链接会自动转换为可翻页、全屏、下载的在线预览组件；仅列在 `files/` 的 PPTX 作为普通附件下载。
+- `files/` 下的公开文件会自动列在资源页「项目附件」中。所有提交的文件都会公开，提交前请检查。
+- 图片和附件路径相对于当前 Markdown 文件，文件名大小写需与 Git 记录一致；带空格的路径可写成 `[方案](<./files/项目 介绍.pptx>)`。
+- 站内互链可写相对 `.md` 路径，例如 `[另一个项目](../other-project/README.zh.md)`，构建时会转换为当前语言对应路由。
 
-## 旧版单文件资源（继续支持）
+### front matter 字段
 
-每篇资源必须同时提供中英文两个版本，文件名格式为 `<slug>.zh.md` 与 `<slug>.en.md`，**`<slug>` 即文章标识**，例如：
+中英文文件都必须包含：
 
-```text
-content/demos/my-new-demo.zh.md
-content/demos/my-new-demo.en.md
-```
+| 字段 | 必填 | 说明 |
+| --- | --- | --- |
+| `title` | 是 | 文章标题 |
+| `date` | 是 | 发布日期，格式 `YYYY-MM-DD`，中英文需一致，列表按日期倒序 |
+| `tags` | 是 | 标签数组，如 `[AI, 大模型]`，也可写成多行 `-` 列表 |
+| `excerpt` | 是 | 摘要，展示在卡片与文章头部，同时作为页面描述 |
+| `link` | 否 | 官方资源链接 |
+| `linkText` | 否 | 官方链接按钮文案，中文默认「查看官方资源」，英文默认「View official resource」 |
 
-两者对应同一个页面 `post.html?slug=my-new-demo`，页面会根据当前语言展示对应内容。各分类下的 `slug` 需全局唯一，中英文版本的 `date` 需保持一致；只提供一个语言版本时 `npm run build` 会报错。
-
-1. 在 `content/` 下对应分类目录创建 `.zh.md` 与 `.en.md` 两个文件。
-2. 在两个文件顶部写入各自的 front matter：
+示例：
 
 ```markdown
 ---
@@ -107,83 +125,56 @@ excerpt: 从创建实例到部署 Web 应用的完整演示，十分钟上手弹
 link: https://github.com/huaweicloud-samples
 linkText: 查看示例仓库
 ---
-
-## Demo 简介
-
-正文使用标准 Markdown（支持 GFM 表格、任务列表、代码块等）。
 ```
 
-英文版 `content/demos/my-new-demo.en.md` 示例：
+### 内容校验
 
-```markdown
----
-title: Elastic Cloud Server Quick Start Demo
-date: 2026-12-20
-tags: [ECS, Quick Start, Hands-on]
-excerpt: A complete walkthrough from creating an instance to deploying a web app.
-link: https://github.com/huaweicloud-samples
-linkText: View sample repository
----
+`npm run dev`、`npm run build` 前会自动运行 `scripts/validate-content.mjs`，检查：
 
-## Demo Overview
+- 中英文版本是否成对
+- 必填 front matter 字段与日期格式
+- 中英文 `date` 是否一致
+- 项目目录名 / `slug` 是否冲突
+- 正文引用的本地图片、附件是否存在
+- 忽略 `~$` 开头的 Office 临时文件及隐藏文件
 
-Use standard Markdown for the body.
-```
+## Markdown 写作约定
 
-### front matter 字段说明
-
-| 字段 | 必填 | 说明 |
-| --- | --- | --- |
-| `title` | 是 | 文章标题 |
-| `date` | 是 | 发布日期，格式 `YYYY-MM-DD`，列表按日期倒序排列 |
-| `tags` | 是 | 标签数组，如 `[AI, 大模型]`，也可写成多行 `-` 列表 |
-| `excerpt` | 是 | 摘要，展示在列表卡片与文章头部 |
-| `link` | 否 | 官方资源链接，展示在文章侧边栏 |
-| `linkText` | 否 | 官方链接按钮文案，中文默认「查看官方资源」，英文默认「View official resource」 |
-
-3. 运行 `npm run build` 更新 `content/manifest.json`（或运行 `npm run dev` 自动更新）。
-4. 本地预览无误后提交 PR。
-
-### Markdown 写作约定
-
-- 使用 `##`、`###` 作为章节标题，文章页会自动生成右侧目录。
-- 站内文章互链可直接写相对路径：`[数据库迁移指南](../migration/example-database-migration-guide.zh.md)`（英文版写 `.en.md`），文章页会自动转换为 `post.html?slug=...` 并保持当前界面语言；写成 `.md` 也能识别。
-- 外部链接会自动在新窗口打开。
-- 代码块会自动出现「复制」按钮。
-- 表格会自动包裹横向滚动容器，适配移动端。
-- 阅读时长由脚本按正文长度自动估算。
-
-原有四篇示例的文件名以 `example-` 开头，标题带有「示例：」/「Example:」标记，外部链接指向华为云官方页面与示例仓库，可按实际情况替换或删除。
+- 使用 `##`、`###` 作为章节标题，页面右侧自动生成目录。
+- 代码块自动高亮并提供复制按钮。
+- 表格自动支持横向滚动，适配移动端。
+- 图片点击可放大预览，支持下载。
+- 外部链接自动在新窗口打开。
+- 阅读时长由正文长度自动估算。
+- 中文页面使用根路径，英文页面使用 `/en/` 前缀，同时在 `en/` 目录下支持资源互链。
 
 ## 页面功能
 
-- **中英文双语**：按浏览器 `navigator.languages` 优先级匹配中文或英文，匹配不到时回退英文；可在页头手动切换语言（记住选择），也支持 `?lang=zh` / `?lang=en` 指定语言；每篇资源提供 `.zh.md` 与 `.en.md` 两个版本
-- **博客式文章页**：Markdown 渲染、阅读进度条、右侧目录高亮、代码复制、更新时间、反馈此资源、相关文章推荐
-- **反馈渠道**：首页与详情页均提供「反馈与建议」入口，跳转 GitHub Issue 提交并自动预填页面地址与资源标题
-- **首页**：按日期倒序展示资源卡片（日期、阅读时长、标签、摘要），支持分类筛选与关键词搜索
-- **分类直达**：`index.html?category=demo` 可直接打开某个分类
-- **搜索快捷键**：按 `/` 聚焦搜索框
-- **深色 / 浅色主题**：跟随系统，可手动切换并记住选择
-- **响应式**：适配桌面与移动端
-- **无障碍**：跳转链接、`aria` 状态、键盘焦点样式、尊重 `prefers-reduced-motion`
+- **双语站点**：中文根路径 `/`、英文 `/en/`，VitePress 语言切换保持资源页对应关系。
+- **语言自动跳转**：首次访问根首页时按浏览器语言决定——浏览器首选语言为中文则留在中文，英文及任何不受支持的语言都跳转到英文首页；用户手动切换语言后会记住选择（`localStorage`），之后不再自动覆盖。
+- **首页**：Hero、资源统计、分类筛选（支持 `?category=`）、关键词即时搜索、资源卡片、共建说明、反馈入口。
+- **资源页**：面包屑、分类标签、标题、摘要、日期、阅读时长、tags、官方链接、右侧目录、阅读进度、附件列表、相关推荐、反馈入口。
+- **资源搜索**：仅在首页「精选资源」区域右上角提供即时关键词筛选，不再在顶部导航放置搜索框。
+- **深色 / 浅色主题**：跟随系统，可手动切换并记住选择。
+- **SEO**：构建时生成 `sitemap.xml`，并为每篇资源输出中英文 `hreflang` 互链。
+- **响应式与无障碍**：适配桌面与移动端，包含跳转链接、状态提示、键盘焦点样式、`prefers-reduced-motion` 支持。
 
 ## 部署到 GitHub Pages
-
-### 方式一：GitHub Actions（推荐，自动构建索引）
 
 仓库已包含 `.github/workflows/pages.yml`。推送到 `main` 分支后：
 
 1. 打开仓库 **Settings → Pages**。
 2. 在 **Build and deployment** 中将 **Source** 选择为 **GitHub Actions**。
-3. 之后每次推送到 `main`，Actions 会自动执行 `node scripts/build-manifest.mjs` 并部署站点。
+3. Actions 会执行 `npm ci`、`npm test`、`npm run build`，并上传 `docs/.vitepress/dist` 部署。
 
-### 方式二：分支部署（无需 Actions）
+工作流默认使用 `/partner-resource-hub/` 作为 base；可在仓库 **Settings → Secrets and variables → Actions → Variables** 中添加 `BASE_PATH` 变量覆盖（例如 `/`）。
 
-1. 本地运行 `npm run build`，将最新的 `content/manifest.json` 一并提交。
-2. **Settings → Pages → Deploy from a branch**，选择 `main` 分支的 `/ (root)` 目录并保存。
+`docs/public/.nojekyll` 会随构建复制进产物，避免 GitHub Pages 的 Jekyll 处理忽略以下划线开头的资源文件。
 
-> `.nojekyll` 会跳过 Jekyll 处理，保证 `content/` 下的 Markdown 与 YAML front matter 按原样提供。
+## 依赖与许可
 
-## License
+- 文档框架：`vitepress@1.6.4`
+- PPTX 预览：`@aiden0z/pptx-renderer@1.4.0`（通过 npm 依赖安装，页面按需动态加载浏览器构建）
+- PPTX 渲染器许可证与第三方声明见 [licenses/pptx-renderer/LICENSE](licenses/pptx-renderer/LICENSE)、[licenses/pptx-renderer/THIRD_PARTY_NOTICES.md](licenses/pptx-renderer/THIRD_PARTY_NOTICES.md) 及 `licenses/pptx-renderer/licenses/`。
 
-详见 [LICENSE](LICENSE)。PPTX 预览使用本地浏览器版 @aiden0z/pptx-renderer 1.4.0，见 [Apache-2.0 许可](assets/vendor/pptx/LICENSE) 和 [第三方声明](assets/vendor/pptx/THIRD_PARTY_NOTICES.md)。第三方组件 `marked` 使用 MIT 协议，见 `assets/vendor/marked.LICENSE.md`。
+项目自身许可证详见 [LICENSE](LICENSE)。
