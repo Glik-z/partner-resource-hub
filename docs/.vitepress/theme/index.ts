@@ -2,6 +2,7 @@ import DefaultTheme from 'vitepress/theme';
 import type { Theme } from 'vitepress';
 import Layout from './Layout.vue';
 import HomePage from './components/HomePage.vue';
+import SectionNav from './components/SectionNav.vue';
 import PptxViewer from './components/PptxViewer.vue';
 import './custom.css';
 
@@ -10,6 +11,7 @@ export default {
   Layout,
   enhanceApp({ app }) {
     app.component('HomePage', HomePage);
+    app.component('SectionNav', SectionNav);
     app.component('PptxViewer', PptxViewer);
   },
 } satisfies Theme;

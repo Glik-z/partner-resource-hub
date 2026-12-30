@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import DefaultTheme from 'vitepress/theme';
+import SiteWordmark from './components/SiteWordmark.vue';
 import { useData, useRoute } from 'vitepress';
 import { data as contentData } from '../data/resources.data';
 import ResourceHeader from './components/ResourceHeader.vue';
@@ -11,7 +12,7 @@ import ReadingProgress from './components/ReadingProgress.vue';
 import ImageLightbox from './components/ImageLightbox.vue';
 
 const route = useRoute();
-const { page, site } = useData();
+const { page, site, lang } = useData();
 
 function normalize(value: string) {
   let v = (value || '/').replace(/\.html$/, '').replace(/\/+$/, '') || '/';
@@ -40,6 +41,9 @@ const isResource = computed(() => !!current.value);
 
 <template>
   <DefaultTheme.Layout>
+    <template #nav-bar-title-after>
+      <SiteWordmark :english="lang.startsWith('en')" />
+    </template>
     <template #layout-top>
       <ReadingProgress v-if="isResource" />
     </template>
