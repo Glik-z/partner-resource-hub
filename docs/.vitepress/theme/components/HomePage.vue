@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useData } from 'vitepress';
 import { withBase } from 'vitepress';
 import { data as contentData } from '../../data/resources.data';
+import WorldConnections from './WorldConnections.vue';
 import {
   RESOURCE_ICONS,
   categoryName,
@@ -18,6 +19,8 @@ const texts = computed(() =>
   lang.value === 'zh'
     ? {
         eyebrow: 'Overseas Partner Resource Hub',
+        pauseAnimation: '暂停动画',
+        playAnimation: '播放动画',
         heroTitle1: '海外伙伴资源中心',
         heroTitle2: '一站式资源，加速全球业务落地',
         heroDesc:
@@ -38,8 +41,17 @@ const texts = computed(() =>
         searchAria: '搜索资源',
         filterAria: '资源分类筛选',
         all: '全部',
+        filterCount: (n: number) => `${n} 篇资源`,
         statusEmpty: '没有匹配的资源',
         statusCount: (n: number) => `共 ${n} 篇资源`,
+        range: (start: number, end: number) => ` · 第 ${start}–${end} 篇`,
+        pagination: '资源分页',
+        previous: '上一页',
+        next: '下一页',
+        page: (n: number) => `第 ${n} 页`,
+        attachments: '附件类型',
+        allTags: '查看全部标签',
+        close: '关闭',
         statusKeyword: (q: string) => ` · 关键词「${q}」`,
         statusCategory: (c: string) => ` · 分类「${c}」`,
         emptyTitle: '没有找到匹配的资源',
@@ -62,8 +74,10 @@ const texts = computed(() =>
       }
     : {
         eyebrow: 'Overseas Partner Resource Hub',
+        pauseAnimation: 'Pause animation',
+        playAnimation: 'Play animation',
         heroTitle1: 'Partner Resource Hub',
-        heroTitle2: 'One place for resources that take you global',
+        heroTitle2: 'Launch faster in new markets',
         heroDesc:
           'Solutions, demos, migration guides and tools. Every resource is written in Markdown so you can learn the details, steps and best practices like reading a blog.',
         browse: 'Browse resources',
@@ -82,8 +96,17 @@ const texts = computed(() =>
         searchAria: 'Search resources',
         filterAria: 'Filter resources by category',
         all: 'All',
+        filterCount: (n: number) => `${n} ${n === 1 ? 'resource' : 'resources'}`,
         statusEmpty: 'No matching resources',
         statusCount: (n: number) => `${n} resources`,
+        range: (start: number, end: number) => ` · Showing ${start}–${end}`,
+        pagination: 'Resource pages',
+        previous: 'Previous page',
+        next: 'Next page',
+        page: (n: number) => `Page ${n}`,
+        attachments: 'Attachment types',
+        allTags: 'View all tags',
+        close: 'Close',
         statusKeyword: (q: string) => ` · keyword “${q}”`,
         statusCategory: (c: string) => ` · category “${c}”`,
         emptyTitle: 'No matching resources',
@@ -108,10 +131,21 @@ const texts = computed(() =>
 
 const resources = computed(() => contentData.resources);
 const categories = computed(() => contentData.categories);
+const filters = computed(() => [
+  { id: 'all', label: texts.value.all, count: resources.value.length },
+  ...categories.value.map(category => ({
+    id: category.id,
+    label: categoryName(category.name, lang.value),
+    count: resources.value.filter(resource => resource.category === category.id).length,
+  })),
+]);
 
 const filter = ref<'all' | string>('all');
 const query = ref('');
 const searchInput = ref<HTMLInputElement | null>(null);
+const results = ref<HTMLElement | null>(null);
+const pageSize = 9;
+const page = ref(1);
 
 function tr(resource: any) {
   return resource.translations[lang.value] || resource.translations.en;
@@ -119,6 +153,13 @@ function tr(resource: any) {
 
 function cardLink(resource: any) {
   return withBase(tr(resource).route);
+}
+
+function attachmentTypes(files: { name: string }[] = []) {
+  return [...new Set(files.map(({ name }) => {
+    const ext = /\.([a-z0-9]{1,8})$/i.exec(name)?.[1].toUpperCase();
+    return ext === 'PPTX' ? 'PPT' : ext || 'FILE';
+  }))];
 }
 
 const visible = computed(() => {
@@ -139,6 +180,74 @@ const visible = computed(() => {
   });
 });
 
+const pageCount = computed(() => Math.ceil(visible.value.length / pageSize));
+const offset = computed(() => (page.value - 1) * pageSize);
+const pageItems = computed(() => visible.value.slice(offset.value, offset.value + pageSize));
+const cardGrid = ref<HTMLElement | null>(null);
+const tagDialog = ref<HTMLDialogElement | null>(null);
+const selectedTags = ref<{ title: string; tags: string[] } | null>(null);
+const hiddenCounts = ref<number[]>([]);
+
+async function showTags(item: { title: string; tags: string[] }) {
+  selectedTags.value = item;
+  await nextTick();
+  tagDialog.value?.showModal();
+}
+
+function alignCards(grid: HTMLElement) {
+  if (getComputedStyle(grid).gridTemplateColumns.split(' ').length === 1) {
+    hiddenCounts.value = [];
+    return;
+  }
+
+  // Measure the natural sizes together, including tags hidden at the previous width.
+  grid.classList.add('is-measuring');
+  const heights = ['.prh-card-top', 'h3', '.prh-card-foot'].map(selector =>
+    Math.max(...Array.from(grid.querySelectorAll(selector), el => el.getBoundingClientRect().height))
+  );
+  hiddenCounts.value = Array.from(grid.querySelectorAll('.prh-tags'), list => {
+    const tags = Array.from(list.children);
+    const more = tags.pop()!;
+    const end = list.getBoundingClientRect().right;
+    if (!tags.length || tags[tags.length - 1].getBoundingClientRect().right <= end) return 0;
+    const limit = end - more.getBoundingClientRect().width - parseFloat(getComputedStyle(list).columnGap);
+    return tags.length - tags.findIndex(tag => tag.getBoundingClientRect().right > limit);
+  });
+  grid.classList.remove('is-measuring');
+  grid.style.setProperty('--card-top-height', heights[0] + 'px');
+  grid.style.setProperty('--card-title-height', heights[1] + 'px');
+  grid.style.setProperty('--card-foot-height', heights[2] + 'px');
+}
+
+watch([cardGrid, pageItems, lang], ([grid], _, onCleanup) => {
+  if (!grid) return;
+  // Apply height changes outside the observer callback and ignore height-only resizes.
+  let frame = 0;
+  let width = grid.getBoundingClientRect().width;
+  const scheduleLayout = () => {
+    cancelAnimationFrame(frame);
+    frame = requestAnimationFrame(() => alignCards(grid));
+  };
+  alignCards(grid);
+  const observer = new ResizeObserver(([entry]) => {
+    if (entry.contentRect.width === width) return;
+    width = entry.contentRect.width;
+    scheduleLayout();
+  });
+  observer.observe(grid);
+  document.fonts.addEventListener('loadingdone', scheduleLayout);
+  onCleanup(() => {
+    cancelAnimationFrame(frame);
+    observer.disconnect();
+    document.fonts.removeEventListener('loadingdone', scheduleLayout);
+  });
+}, { flush: 'post' });
+
+const pageNumbers = computed(() => {
+  const start = Math.max(1, Math.min(page.value - 2, pageCount.value - 4));
+  return Array.from({ length: Math.min(5, pageCount.value) }, (_, i) => start + i);
+});
+
 const statusText = computed(() => {
   const t = texts.value;
   const n = visible.value.length;
@@ -146,6 +255,7 @@ const statusText = computed(() => {
   if (n === 0) return t.statusEmpty;
   return (
     t.statusCount(n) +
+    (pageCount.value > 1 ? t.range(offset.value + 1, offset.value + pageItems.value.length) : '') +
     (q ? t.statusKeyword(q) : '') +
     (filter.value !== 'all'
       ? t.statusCategory(
@@ -160,12 +270,33 @@ const statusText = computed(() => {
 
 function selectFilter(id: string) {
   filter.value = id;
+  page.value = 1;
+  updateUrl();
+}
+
+watch(query, () => {
+  page.value = 1;
+  updateUrl();
+});
+
+function updateUrl() {
   try {
     const url = new URL(window.location.href);
-    if (id === 'all') url.searchParams.delete('category');
-    else url.searchParams.set('category', id);
-    window.history.replaceState(null, '', url.pathname + url.search + url.hash);
+    if (filter.value === 'all') url.searchParams.delete('category');
+    else url.searchParams.set('category', filter.value);
+    if (page.value > 1 && !query.value.trim()) url.searchParams.set('page', String(page.value));
+    else url.searchParams.delete('page');
+    window.history.replaceState(window.history.state, '', url);
   } catch {}
+}
+
+async function goToPage(n: number) {
+  if (n === page.value || n < 1 || n > pageCount.value) return;
+  page.value = n;
+  updateUrl();
+  await nextTick();
+  results.value?.focus({ preventScroll: true });
+  results.value?.scrollIntoView({ block: 'start' });
 }
 
 function resetFilters() {
@@ -174,6 +305,7 @@ function resetFilters() {
 }
 
 function onKeydown(event: KeyboardEvent) {
+  if (tagDialog.value?.open) return;
   if (event.key !== '/' || event.ctrlKey || event.metaKey || event.altKey) return;
   const target = event.target as HTMLElement | null;
   if (target && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) return;
@@ -184,15 +316,36 @@ function onKeydown(event: KeyboardEvent) {
 
 const feedbackHref = ref('');
 const repoHref = 'https://github.com/huaweicloud-samples/partner-resource-hub';
+const animationKey = 'prh:hero-animation';
+const animationPaused = ref(false);
+
+function toggleAnimation() {
+  animationPaused.value = !animationPaused.value;
+  try {
+    localStorage.setItem(animationKey, animationPaused.value ? 'paused' : 'playing');
+  } catch {
+    // The control still works for this page when storage is unavailable.
+  }
+}
 
 onMounted(() => {
+  try {
+    animationPaused.value = localStorage.getItem(animationKey) === 'paused';
+  } catch {
+    // Keep the default when storage is unavailable.
+  }
   feedbackHref.value = feedbackUrl(lang.value);
   try {
     const params = new URLSearchParams(window.location.search);
     const category = params.get('category');
     if (category && categories.value.some((c: any) => c.id === category)) {
-      selectFilter(category);
+      filter.value = category;
     }
+    const requestedPage = Number(params.get('page'));
+    if (Number.isInteger(requestedPage) && requestedPage > 1) {
+      page.value = Math.min(requestedPage, Math.max(1, pageCount.value));
+    }
+    if (params.has('page')) updateUrl();
   } catch {}
   window.addEventListener('keydown', onKeydown);
 });
@@ -204,12 +357,27 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="prh-home">
-    <section class="prh-hero">
+    <section class="prh-hero" :class="{ 'is-paused': animationPaused }">
       <div class="prh-hero-bg" aria-hidden="true">
         <span class="prh-orb prh-orb-a"></span>
         <span class="prh-orb prh-orb-b"></span>
         <span class="prh-grid-lines"></span>
+        <WorldConnections :paused="animationPaused" />
       </div>
+      <button
+        type="button"
+        class="prh-motion-toggle"
+        :aria-label="animationPaused ? texts.playAnimation : texts.pauseAnimation"
+        @click="toggleAnimation"
+      >
+        <svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor" aria-hidden="true">
+          <path v-if="animationPaused" d="M4 2 14 8 4 14Z" />
+          <g v-else>
+            <rect x="3" y="2" width="3.5" height="12" rx="1" />
+            <rect x="9.5" y="2" width="3.5" height="12" rx="1" />
+          </g>
+        </svg>
+      </button>
       <div class="prh-container prh-hero-inner">
         <p class="prh-eyebrow">
           <span class="prh-pulse-dot" aria-hidden="true"></span>
@@ -281,51 +449,61 @@ onBeforeUnmount(() => {
 
         <div class="prh-filter-bar" role="group" :aria-label="texts.filterAria">
           <button
-            class="prh-filter-btn"
-            :class="{ 'is-active': filter === 'all' }"
-            type="button"
-            :aria-pressed="filter === 'all'"
-            @click="selectFilter('all')"
-          >
-            {{ texts.all }} <span class="prh-count">{{ resources.length }}</span>
-          </button>
-          <button
-            v-for="category in categories"
+            v-for="category in filters"
             :key="category.id"
             class="prh-filter-btn"
             :class="{ 'is-active': filter === category.id }"
             type="button"
+            :aria-label="`${category.label} ${texts.filterCount(category.count)}`"
             :aria-pressed="filter === category.id"
             @click="selectFilter(category.id)"
           >
-            {{ categoryName(category.name, lang) }}
-            <span class="prh-count">
-              {{ resources.filter((r: any) => r.category === category.id).length }}
+            <span class="prh-filter-icon" aria-hidden="true">
+              <span v-if="category.id === 'all'" class="vpi-layout-list"></span>
+              <span v-else v-html="RESOURCE_ICONS[category.id]"></span>
+            </span>
+            <span class="prh-filter-label">
+              {{ category.label }}
+              <span class="prh-count">{{ category.count }}</span>
             </span>
           </button>
         </div>
 
-        <p class="prh-result-status" aria-live="polite">{{ statusText }}</p>
+        <p ref="results" class="prh-result-status" tabindex="-1" aria-live="polite">{{ statusText }}</p>
 
-        <div v-if="visible.length" class="prh-card-grid">
+        <div v-if="visible.length" ref="cardGrid" class="prh-card-grid">
           <article
-            v-for="resource in visible"
+            v-for="(resource, index) in pageItems"
             :key="resource.slug"
             class="prh-card"
             :data-category="resource.category"
           >
             <div class="prh-card-top">
               <span class="prh-card-icon" :class="`prh-icon-${resource.category}`" aria-hidden="true" v-html="RESOURCE_ICONS[resource.category] || RESOURCE_ICONS.tool"></span>
-              <span class="prh-badge" :class="`prh-badge-${resource.category}`">
-                {{ categoryName(resource.categoryName, lang) }}
-              </span>
+              <div class="prh-card-badges">
+                <template v-if="resource.attachments?.length">
+                  <span class="visually-hidden">{{ texts.attachments }}</span>
+                  <span v-for="type in attachmentTypes(resource.attachments)" :key="type"
+                    class="prh-file-type" :data-type="type">{{ type }}</span>
+                </template>
+                <span class="prh-badge" :class="`prh-badge-${resource.category}`">
+                  {{ categoryName(resource.categoryName, lang) }}
+                </span>
+              </div>
             </div>
             <h3>
               <a :href="cardLink(resource)">{{ tr(resource).title }}</a>
             </h3>
             <p>{{ tr(resource).excerpt }}</p>
             <ul class="prh-tags">
-              <li v-for="tag in tr(resource).tags" :key="tag">{{ tag }}</li>
+              <li v-for="(tag, i) in tr(resource).tags" :key="tag"
+                :hidden="i >= tr(resource).tags.length - (hiddenCounts[index] || 0)">{{ tag }}</li>
+              <li class="prh-more-tags" :hidden="!hiddenCounts[index]">
+                <button type="button" aria-haspopup="dialog" :title="texts.allTags"
+                  :aria-label="`${texts.allTags} · ${tr(resource).title}`" @click="showTags(tr(resource))">
+                  +{{ hiddenCounts[index] }}
+                </button>
+              </li>
             </ul>
             <div class="prh-card-foot">
               <span class="prh-card-meta">
@@ -348,6 +526,28 @@ onBeforeUnmount(() => {
             {{ texts.reset }}
           </button>
         </div>
+
+        <dialog ref="tagDialog" class="prh-tag-dialog" aria-labelledby="prh-tag-title">
+          <h2 id="prh-tag-title">{{ selectedTags?.title }}</h2>
+          <ul class="prh-tags">
+            <li v-for="tag in selectedTags?.tags" :key="tag">{{ tag }}</li>
+          </ul>
+          <form method="dialog"><button type="submit">{{ texts.close }}</button></form>
+        </dialog>
+
+        <nav v-if="pageCount > 1" class="prh-pagination" :aria-label="texts.pagination">
+          <button type="button" :disabled="page === 1" :aria-label="texts.previous"
+            :title="texts.previous" @click="goToPage(page - 1)">
+            <span class="vpi-chevron-left" aria-hidden="true"></span>
+          </button>
+          <button v-for="n in pageNumbers" :key="n" type="button"
+            :aria-label="texts.page(n)" :aria-current="n === page ? 'page' : undefined"
+            @click="goToPage(n)">{{ n }}</button>
+          <button type="button" :disabled="page === pageCount" :aria-label="texts.next"
+            :title="texts.next" @click="goToPage(page + 1)">
+            <span class="vpi-chevron-right" aria-hidden="true"></span>
+          </button>
+        </nav>
       </div>
     </section>
 

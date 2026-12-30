@@ -44,11 +44,6 @@ export default defineConfig({
       description:
         '海外伙伴资源中心：汇集解决方案、Demo、迁移指导与工具的 Markdown 资源站点，助力伙伴高效拓展全球业务。',
       themeConfig: {
-        nav: [
-          { text: '首页', link: '/' },
-          { text: '资源中心', link: '/#resources' },
-          { text: '参与共建', link: '/#contribute' },
-        ],
         outline: { level: [2, 3], label: '本页目录' },
         docFooter: { prev: '上一篇', next: '下一篇' },
         returnToTopLabel: '回到顶部',
@@ -71,11 +66,6 @@ export default defineConfig({
       description:
         'Partner Resource Hub - solutions, demos, migration guides and tools for partners expanding globally.',
       themeConfig: {
-        nav: [
-          { text: 'Home', link: '/en/' },
-          { text: 'Resources', link: '/en/#resources' },
-          { text: 'Contribute', link: '/en/#contribute' },
-        ],
         outline: { level: [2, 3], label: 'On this page' },
         docFooter: { prev: 'Previous page', next: 'Next page' },
         returnToTopLabel: 'Return to top',
@@ -92,8 +82,9 @@ export default defineConfig({
     },
   },
   themeConfig: {
+    siteTitle: false, // The localized wordmark is rendered in the nav-bar-title-after slot.
+    nav: [{ component: 'SectionNav' }],
     logo: '/logo.svg',
-    siteTitle: 'Partner Resource Hub',
     socialLinks: [
       { icon: 'github', link: 'https://github.com/huaweicloud-samples/partner-resource-hub' },
     ],
