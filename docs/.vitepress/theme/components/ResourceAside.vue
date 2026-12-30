@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { feedbackUrl, type Lang } from '../utils';
 
 const props = defineProps<{
@@ -23,12 +23,33 @@ const feedbackHref = ref('');
 function updateFeedback() {
   feedbackHref.value = feedbackUrl(props.lang, props.translation.title);
 }
-onMounted(updateFeedback);
+const links = ref<HTMLElement>();
+let outlineObserver: MutationObserver | undefined;
+onMounted(() => {
+  updateFeedback();
+  // VitePress marks the current heading. Only scroll the outline, never the article.
+  const outline = links.value?.closest('.VPDocAside')?.querySelector('.VPDocAsideOutline');
+  if (!outline) return;
+  function followHeading() {
+    const list = outline?.querySelector<HTMLElement>('.VPDocOutlineItem.root');
+    const active = list?.querySelector<HTMLElement>('.outline-link.active');
+    if (!list || !active || !list.clientHeight || list.matches(':focus-within')) return;
+    const bounds = list.getBoundingClientRect();
+    const item = active.getBoundingClientRect();
+    if (item.top < bounds.top || item.bottom > bounds.bottom) {
+      list.scrollTop += item.top - bounds.top - (bounds.height - item.height) / 2;
+    }
+  }
+  outlineObserver = new MutationObserver(followHeading);
+  outlineObserver.observe(outline, { subtree: true, attributes: true, attributeFilter: ['class'] });
+  followHeading();
+});
+onBeforeUnmount(() => outlineObserver?.disconnect());
 watch(() => [props.lang, props.translation.title], updateFeedback);
 </script>
 
 <template>
-  <section class="prh-aside-card prh-aside-feedback">
+  <section ref="links" class="prh-aside-card prh-aside-feedback">
     <p class="prh-aside-title">{{ t.title }}</p>
     <div class="prh-aside-links">
       <a
