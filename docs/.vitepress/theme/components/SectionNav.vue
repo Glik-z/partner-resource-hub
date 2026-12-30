@@ -21,7 +21,7 @@ const isHome = computed(() => frontmatter.value.layout === 'home');
 const active = computed(() => isHome.value ? section.value : page.value.isNotFound ? '' : 'resources');
 
 onMounted(() => {
-  watch(isHome, (home, _, onCleanup) => {
+  watch([isHome, lang], ([home], _, onCleanup) => {
     if (!home) return;
 
     function update() {
@@ -41,15 +41,26 @@ onMounted(() => {
       else section.value = 'home';
     }
 
+    function onScroll() {
+      const previous = section.value;
+      update();
+      // Clear an anchor only after reaching it and scrolling away. Keep direct links
+      // intact while VitePress is still positioning the page.
+      if (previous === section.value || location.hash !== '#' + previous) return;
+      const oldURL = location.href;
+      history.replaceState(history.state, '', location.pathname + location.search);
+      window.dispatchEvent(new HashChangeEvent('hashchange', { oldURL, newURL: location.href }));
+    }
+
     update();
     const observer = new ResizeObserver(update);
     observer.observe(document.body);
-    window.addEventListener('scroll', update, { passive: true });
+    window.addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('resize', update);
     window.addEventListener('hashchange', update);
     onCleanup(() => {
       observer.disconnect();
-      window.removeEventListener('scroll', update);
+      window.removeEventListener('scroll', onScroll);
       window.removeEventListener('resize', update);
       window.removeEventListener('hashchange', update);
     });
