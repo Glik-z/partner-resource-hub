@@ -98,7 +98,7 @@ const texts = computed(() =>
         all: 'All',
         filterCount: (n: number) => `${n} ${n === 1 ? 'resource' : 'resources'}`,
         statusEmpty: 'No matching resources',
-        statusCount: (n: number) => `${n} resources`,
+        statusCount: (n: number) => `${n} ${n === 1 ? 'resource' : 'resources'}`,
         range: (start: number, end: number) => ` · Showing ${start}–${end}`,
         pagination: 'Resource pages',
         previous: 'Previous page',
@@ -463,7 +463,11 @@ onBeforeUnmount(() => {
               <span v-else v-html="RESOURCE_ICONS[category.id]"></span>
             </span>
             <span class="prh-filter-label">
-              {{ category.label }}
+              <template v-if="lang === 'en' && category.id === 'migration'">
+                <span class="prh-full-category">{{ category.label }}</span>
+                <span class="prh-short-category">Migration</span>
+              </template>
+              <template v-else>{{ category.label }}</template>
               <span class="prh-count">{{ category.count }}</span>
             </span>
           </button>
@@ -507,7 +511,10 @@ onBeforeUnmount(() => {
             </ul>
             <div class="prh-card-foot">
               <span class="prh-card-meta">
-                {{ formatDate(resource.date, lang) }} · {{ texts.minRead(Number(tr(resource).readingTime) || 1) }}
+                <time :datetime="resource.date">
+                  <span class="prh-long-date">{{ formatDate(resource.date, lang) }}</span>
+                  <span class="prh-short-date">{{ resource.date }}</span>
+                </time> · {{ texts.minRead(Number(tr(resource).readingTime) || 1) }}
               </span>
               <a class="prh-card-link" :href="cardLink(resource)">
                 {{ texts.readMore }} <span aria-hidden="true">→</span>

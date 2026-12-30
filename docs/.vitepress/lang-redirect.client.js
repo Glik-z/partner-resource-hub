@@ -14,11 +14,6 @@
     var rootN = norm(baseStr); // '/', '/partner-resource-hub'
     var enN = (rootN === '/' ? '' : rootN) + '/en'; // '/en', '/partner-resource-hub/en'
 
-    function isEnPath(p) {
-      p = norm(p);
-      return p === enN || p.indexOf(enN + '/') === 0;
-    }
-
     function readStored() {
       try {
         var v = localStorage.getItem(KEY);
@@ -26,12 +21,6 @@
       } catch (e) {
         return null;
       }
-    }
-
-    function writeStored(v) {
-      try {
-        localStorage.setItem(KEY, v);
-      } catch (e) {}
     }
 
     // 编译器优先取第一个受支持（zh/en）的浏览器语言；都不支持时默认英文
@@ -48,7 +37,7 @@
       return 'en';
     }
 
-    // 1) 根首页：在首帧渲染前决定是否跳转到英文首页（避免中文闪现）
+    // 根首页在首帧渲染前决定是否跳转，手动切换语言由主题处理。
     if (norm(location.pathname) === rootN) {
       var wanted = readStored() || browserLang();
       if (wanted === 'en') {
@@ -56,23 +45,5 @@
         return;
       }
     }
-
-    // 2) 记住用户在“切换语言”菜单里的显式选择
-    document.addEventListener(
-      'click',
-      function (e) {
-        var el = e.target;
-        if (!el || !el.closest) return;
-        var a = el.closest('a[href]');
-        if (!a) return;
-        if (!a.closest('.VPNavBarTranslations, .VPNavScreenTranslations')) return;
-        try {
-          var u = new URL(a.href, location.origin);
-          if (u.origin !== location.origin) return;
-          writeStored(isEnPath(u.pathname) ? 'en' : 'zh');
-        } catch (e) {}
-      },
-      true
-    );
   } catch (e) {}
 })();
