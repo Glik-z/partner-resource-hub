@@ -1,0 +1,369 @@
+---
+title: Building hotel favorites in TripwiseHotelDemo with 码道 Agentic DevOps
+date: 2026-11-20
+tags: [Agentic DevOps, 码道, CodeArts, Jira, KooCLI, TripwiseHotelDemo]
+excerpt: Follow the hotel favorites feature slide by slide from requirements and work items through code review, CodeArts release gates, regression testing, and incident recovery.
+---
+
+TripwiseHotelDemo originally supported hotel search and details. The demo adds the ability to save hotels and view a favorites list. It follows that feature through product decisions, development, pipeline gates, regression testing, and recovery from a deployment failure. This article follows all 41 slides in their original order, with a full screenshot in each section. The demo ran in a non-production environment. Work item IDs and UI statuses reflect the records shown during the demo.
+
+## Presentation
+
+[Open the original 码道 Agentic DevOps presentation (Chinese PPTX)](./files/码道-DevOps.pptx)
+
+The embedded presentation supports paging, full-screen viewing, and download. The project attachments also offer the original PPTX for download. Open the downloaded file to view animations or special fonts.
+
+## 1. Demo overview · Slides 01–02
+
+### Slide 01 · Agenda and demo objectives
+
+![Slide 01. TripwiseHotelDemo agenda with the overall workflow highlighted](./images/slide-01.png)
+
+The red number highlights the overall workflow. The six parts cover architecture, product management, development, CI, testing, and operations in that order. The favorites feature connects them. In the second half, a test catches a code change during Build, and a successfully built version later fails during Deploy because of its application configuration.
+
+Follow three chains of evidence. Use Jira and CodeArts Req IDs to trace the requirement, the branch and pipeline runs to identify the released version, and test reports, deployment logs, and health results to verify outcomes. Slides 03, 14, 20, 27, and 35 return to the agenda and highlight each handoff.
+
+### Slide 02 · Agentic DevOps architecture
+
+![Slide 02. Architecture showing roles, the 码道 IDE, toolchain integrations, and feedback](./images/slide-02.png)
+
+Read the diagram from top to bottom. The product manager defines and approves product rules. Developers pick up work and review code, testers design and run regression tests, and operations engineers observe the runtime and verify incidents. The 码道 IDE coordinates requirement analysis, task breakdown, code review, test analysis, and log diagnosis. Participants confirm scope and permissions for key operations.
+
+Atlassian MCP reads Jira metadata and creates issues. KooCLI works with stories, tasks, sprints, and assignees in CodeArts Req. Git and CodeArts Repo record branches, commits, and changes. CodeArts Pipeline records checks, builds, and artifacts. CodeArts TestPlan represents test plans and execution records, while Docker and the runtime provide deployment status, container health, and logs. Automatic triggers between TestPlan and CI depend on project configuration.
+
+The bottom arrow shows how defects, gate failures, and runtime incidents can feed back into Jira or CodeArts Req. Slides 08–13 show how requirement records are written and read back. Slides 30–40 document defect and incident handling.
+
+## 2. Requirements analysis and task breakdown · Slides 03–13
+
+### Slide 03 · Entering the product management phase
+
+![Slide 03. Agenda highlighting requirements analysis and task breakdown](./images/slide-03.png)
+
+The product manager first turns “users can save hotels” into testable behavior, then creates separate backend, frontend, and regression work items. Decisions about ownership, where users can save a hotel, and how they view saved hotels affect the database uniqueness constraint, the request header, UI state, and regression scenarios.
+
+Before development starts, review the requirements and task breakdown, the actual Jira and CodeArts Req records, and the sprint and assignee values read back from CodeArts Req.
+
+### Slide 04 · Drafting requirements and tasks from the business need
+
+![Slide 04. Natural-language request, existing project context, and three engineering tasks](./images/slide-04.png)
+
+The product manager provides the business goal, project scope, and expected outputs. 码道 reads the repository, README, and existing modules before drafting rules, scope, and acceptance criteria. The existing hotel search project is the starting point. The draft identifies what the feature can reuse and how to preserve existing hotel queries.
+
+The right side splits the work into T1 backend APIs, T2 frontend interactions, and T3 regression testing. Initial API examples are `POST /api/hotels/{id}/favorite` and `GET /api/favorites`. The UI work covers a favorites button and list entry point. Testing covers normal, duplicate, error, and boundary scenarios. Later slides refine ownership, the API contract, and the verification scope.
+
+### Slide 05 · Reading the two outputs generated by 码道
+
+![Slide 05. Product manager prompt, generated requirements, and T1, T2, and T3 task details](./images/slide-05.png)
+
+The requirements on the left record the baseline. The backend uses Spring Boot 3.3.5, MyBatis, and MySQL 8.4. The frontend uses Vue 3 and Element Plus. Hotel queries are read-only, the backend has shared response and exception conventions, and there are 17 existing backend tests. The favorites feature can reuse those conventions. Acceptance should cover search, city lists, and hotel details.
+
+The right side shows the P0 tasks under T1, T2, and T3. Check each task's inputs, implementation scope, and completion criteria. These cover the favorites data model and APIs, the UI action and list entry point, and evidence from unit tests, API tests, and builds.
+
+### Slide 06 · Confirming ownership and two entry points, and recording R1–R13
+
+![Slide 06. Browser-local client_id, two favorites entry points, and 13 implementation risks](./images/slide-06.png)
+
+The product manager chooses a browser-local `client_id` for this non-production demo without sign-in. The action appears at the top right of the hotel card and in the details dialog. Both surfaces need to reflect the current saved state. The top “My Favorites” tab is provisionally retained. Dropping it would affect T2-4, AC-4, and AC-5.
+
+R1–R8 cover identifier lifecycle and the API contract. Risks include losing access after clearing storage or switching devices, spoofable identifiers, shared browser state, late identifier generation, unavailable storage, CORS handling of the custom header, future account migration, and inconsistent validation. R9–R13 cover event bubbling, crowding on the card, dialog layout, inconsistent state between surfaces, and loss of access to the saved list. The HTTP 400 defect on slide 32 is an example of R8.
+
+### Slide 07 · Updating the work packages after the product decisions
+
+![Slide 07. Task diff and updated backend, frontend, and regression contracts](./images/slide-07.png)
+
+The diff shows the move from a fixed demo user to a browser identifier. T1 plans a `client_id` column in `favorite` and a unique constraint on `(client_id, hotel_id)` so repeat requests are idempotent. List, add, and remove operations use `X-Client-Id`. A missing or invalid identifier returns `400`. A missing hotel returns `404`. A custom header CORS allowlist must include `X-Client-Id` where applicable.
+
+T2 manages the identifier in `api/clientId.js` and injects it with a request interceptor. The card uses `@click.stop` to avoid opening details when users click it. The card and dialog share state in `App.vue`, with rollback and a message on failure. T3 uses MockMvc and H2 to test add, remove, duplicates, identifier isolation, and invalid requests alongside 17 existing tests. The planned build sequence is `mvn -B clean test` → `npm run build` → `docker build`. This slide records changes to the requirements and task documents.
+
+### Slide 08 · Creating a Jira issue through Atlassian MCP
+
+![Slide 08. Natural-language creation request and receipt for Jira issue TXTP-7](./images/slide-08.png)
+
+MCP reads the `TXTP` project metadata and finds that `Idea` is the only available issue type. It creates “Hotel favorites and favorites list (CodeArts Req collaboration).” The receipt returns `TXTP-7`, the title, the project, and a Jira link. The initial status is `Parking lot`.
+
+Check the available types, then open the returned key and compare the title, type, and status. Slide 04 refers to the planned Jira link as an Epic. This slide's creation receipt records the actual type as `Idea`.
+
+### Slide 09 · Checking the Jira issue and the cross-tool link
+
+![Slide 09. Jira creation receipt, TXTP-7 details, and the pending issue_id field](./images/slide-09.png)
+
+The MCP receipt is on the left and the actual Jira issue is on the right. Use `TXTP-7` to compare the title, the `TXTP` project, the business description, and the CodeArts Req project name and ID in the description.
+
+The Jira description still shows the CodeArts work item `issue_id` as pending. Slide 11 shows the CodeArts Story recording `Jira: TXTP-7` as its source. To verify a two-way link, check that Jira contains the corresponding CodeArts work item and that both sides record any actual synchronization.
+
+### Slide 10 · Creating the CodeArts Story and Tasks with KooCLI
+
+![Slide 10. KooCLI request, creation receipt, and the Story and Task hierarchy](./images/slide-10.png)
+
+In the `Tripwise Hotel Agentic DevOps` project in `cn-north-4`, 码道 uses KooCLI to check existing items, numbering, and duplicate titles, then uses temporary credentials for the confirmed creates. Parent Story `71261784` has medium priority (2). The backend, frontend, and regression Tasks are `71261786`, `71261787`, and `71261789`, each with high priority (3).
+
+Read back the title, type, status, and `parent_issue_id` for each record. All three Tasks should point to `71261784`, giving sprint planning, task pickup, and defect tracking a common Story to reference.
+
+### Slide 11 · Verifying parent and child work items in the console
+
+![Slide 11. CodeArts Story 71261784 with three child items and post-creation checks](./images/slide-11.png)
+
+The initial query found zero Stories, zero Tasks, and no duplicate title. After creation, Story `71261784` shows three child work items. The Story and all three Tasks have status “New.” Compare the receipt and console to verify titles, statuses, and parent-child relationships.
+
+The third Task's long description failed argument parsing on the first attempt. Retrying with structured JSON through `--cli-jsonInput` succeeded. The readback found no duplicate. The receipt records four `CreateIssueV4` writes. The Story keeps `TXTP-7` as its source reference.
+
+### Slide 12 · Creating Sprint 1 and assigning work items
+
+![Slide 12. Sprint creation request, four work item readbacks, and sprint dates](./images/slide-12.png)
+
+First check for a sprint of the same name. The demo creates “Sprint 1 - 酒店收藏” (Sprint 1 - Hotel Favorites), with `iteration_id` `21786251`. Its dates are 2026-11-18 to 2026-11-29 and status is “Not started” (`status=0`). The Story and three Tasks are then updated with `iteration_id` and `assigned_id`, using two assignee accounts.
+
+All four readbacks match. Use the original work item IDs to compare requested values with the stored sprint, assignee, and status. The write covers the sprint and assignee fields.
+
+### Slide 13 · Verifying the sprint assignments
+
+![Slide 13. CodeArts Sprint work item list and assignee mapping](./images/slide-13.png)
+
+| CodeArts work item | `issue_id` | `user_num_id` | Account |
+| --- | --- | --- | --- |
+| Story — Hotel favorites and favorites list | `71261784` | `2783366` | `s00988766` |
+| Task — Backend APIs | `71261786` | `2443484` | `s00987564` |
+| Task — Frontend interactions | `71261787` | `2443484` | `s00987564` |
+| Task — Regression testing | `71261789` | `2783366` | `s00988766` |
+
+The numeric `user_num_id` is used for `assigned_id`. The sequence was a read-only query, sprint creation, four item updates, and four readbacks. The initial `CreateIterationV4` call hit a parsing error and succeeded on retry with `--cli-jsonInput`. All four `UpdateIssueV4` calls then succeeded. The console shows which items the developer should see next.
+
+## 3. Development in the existing project and code review · Slides 14–19
+
+### Slide 14 · Entering the development phase
+
+![Slide 14. Agenda highlighting development in the existing project](./images/slide-14.png)
+
+Development starts with the assigned work. The developer confirms the active identity and tasks, checks the working tree and branch, implements the feature, compares the UI before and after the change, and addresses review findings. CodeArts Req shows the owner, the UI comparison shows user-visible changes, and the build and API checks show how the application handles normal and unusual data.
+
+### Slide 15 · Finding the two tasks assigned to the active developer
+
+![Slide 15. CodeArts Req lookup highlighting the backend and frontend tasks](./images/slide-15.png)
+
+The query covers Story `71261784` and its three child Tasks, filtered for developer `s00987564` with `user_num_id=2443484`. The two highlighted records are backend `71261786` and frontend `71261787`. The Story and regression Task belong to `s00988766`.
+
+Compare the previous slide's account mapping with the work item IDs and statuses in the console. This read-only step gives the developer a defined scope before code changes or work item status updates.
+
+### Slide 16 · Implementing favorites in the existing hotel search module
+
+![Slide 16. Backend and frontend instructions with before-and-after hotel UI screenshots](./images/slide-16.png)
+
+The backend instruction starts by checking the current branch and `git status`, targeting `feature/TXTP-7`, and reusing MVC, MyBatis, shared responses, and global exception handling. This instruction names `POST /api/hotels/{id}/favorite` and `GET /api/favorites`, with `X-Client-Id` on reads and writes. Slide 07 also records a planned favorites resource and removal operation. For integration, verify the current branch's Controller mappings against passing API tests.
+
+The frontend uses Vue 3, Element Plus, and an axios interceptor. The original page supports search and browsing. The updated page supports saving hotels from the card and details dialog and opening “My Favorites.” For acceptance, run an existing search flow, then check that the card, dialog, and list agree for the same hotel.
+
+### Slide 17 · Refining the entry points into a pill-shaped segmented control
+
+![Slide 17. Before-and-after segmented control, favorites count badge, and build verification](./images/slide-17.png)
+
+“Hotel List / My Favorites” moves from separate buttons into a light-gray rounded control with a white selected segment and subtle shadow. A numeric badge shows the favorites count. Hover transitions and keyboard focus are visible. At widths ≤720px, the segments fill the container at equal width.
+
+Verify tab switching, selection, the count badge, keyboard focus, and narrow-screen layout. `npm run build` passed, Docker Compose rebuilt the app, the container reached `healthy`, and `/api/health` returned `200`. The updated styling was checked on port `8088`.
+
+### Slide 18 · Reviewing delisted hotels and a Mapper naming issue
+
+![Slide 18. Original review output, P1 null handling risk, and Mapper rename proposal](./images/slide-18.png)
+
+The P1 issue comes from the `LEFT JOIN` in the favorites query. A favorite record can remain after a hotel is delisted, while its name, address, rating, and price are null. The review points to lines 142–161 of `frontend/src/App.vue`, `FavoriteHotelDto.java:7`, and `FavoriteMapper.xml:44`. Rendering the normal card can leave fields blank and format a missing price as `¥0`.
+
+The other issue is naming. `findByClientIdAndHotelId` returns a `Favorite`, while `findByClientId` returns a `List<FavoriteHotelDto>`. The review proposes `findFavoriteHotelsByClientId` for the list method and matching updates in the Java interface, the MyBatis XML `select id`, and the Service call. The developer confirms both fixes.
+
+### Slide 19 · Fixing both findings and checking normal and exceptional data
+
+![Slide 19. Two review fixes, four changed files, and API checks](./images/slide-19.png)
+
+For `hotelAvailable: false`, `App.vue` shows delisted styling and placeholders, hides rating and price, and disables details. Missing prices get a placeholder. The Mapper rename also affects `FavoriteMapper.java`, `FavoriteMapper.xml`, and `FavoriteService.java`, for four changed files.
+
+The slide records successful `vite build`, `mvn compile`, and `docker compose up -d --build`. The `tripwise-hotel-app` container is `healthy` and `/api/health` returns `200`. API spot checks return `hotelAvailable: true` for an active saved hotel and `hotelAvailable: false` with null hotel fields for a delisted one. Together they verify the renamed query and the UI fallback.
+
+## 4. CodeArts CI pipeline and release gates · Slides 20–26
+
+### Slide 20 · Entering the CI phase
+
+![Slide 20. Agenda highlighting CI pipelines and quality gates](./images/slide-20.png)
+
+This phase traces a code change into an image, a test deployment, and a release result. The next slides show a normal push trigger and stage monitoring, then an automated test failure and a pending manual approval. The automated gate is verified with assertions and the build outcome. The manual gate is verified with approval and deployment status.
+
+### Slide 21 · Building the image and releasing to test ECS
+
+![Slide 21. Test release constraints, pipeline configuration, and deployment application results](./images/slide-21.png)
+
+The demo uses `TripwiseHotelDemo-Pipeline-Test` and the deployment application `TripwiseHotelDemo-Deploy-Test` on an existing ECS instance. Check runs code checks, Build builds and pushes the image to SWR, and Deploy launches that image on test ECS. The final verification requests `/api/health`. The test application uses port `8089`. Local UI verification uses `8088`.
+
+The shown configuration targets push events on `feature/TXTP-7`. Temporary SWR login information is injected securely before execution. Use the branch and run to identify the image source, then check the deployment record and health result on the test port.
+
+### Slide 22 · Pushing code and monitoring the automatic trigger
+
+![Slide 22. feature/TXTP-7 push, Git Hooks, and observed pipeline stages](./images/slide-22.png)
+
+码道 commits and pushes `feature/TXTP-7`, and Git Hooks report `PASSED`. The CodeArts run on the right shows that the push triggered the test pipeline. Compare the commit, branch, run, and stage results to confirm that the record belongs to this change.
+
+When captured, Check and Build were `COMPLETED` and Deploy was `RUNNING`. The slide verifies the trigger and stage visibility. The release outcome requires the completed deployment record and its health check.
+
+### Slide 23 · Blocking deployment when automated tests fail
+
+![Slide 23. supportedCities change with Check passed, Build failed, and Deploy skipped](./images/slide-23.png)
+
+The diff makes `supportedCities()` return only its first three entries. The run shows Check passed, Build failed during testing, and Deploy did not start. This change can pass compilation and static checks. The size of the returned city list is a business behavior that needs a test assertion.
+
+Match the failing run to the code change, inspect the failed test under Build, and confirm that Deploy never started. Together these records show that the pipeline stopped the regression before release.
+
+### Slide 24 · Finding the two failing assertions in the Maven log
+
+![Slide 24. Maven results for 17 tests and the expected-four, actual-three assertion](./images/slide-24.png)
+
+The Maven log shows 17 tests, 2 failures, 0 errors, and 0 skipped. `HotelControllerTest.citiesShouldReturnFour` checks the HTTP response at JSON path `$.data.length()`. `HotelServiceTest.shouldReturnSupportedCities` checks the list returned by the service. Both expected four and got three, pointing to the shared city data or return logic.
+
+Verify the product rule and test data, then correct the return logic or the acceptance assertion as appropriate. Rerun `mvn -B clean test` in the existing codebase and check the next pipeline's Build result.
+
+### Slide 25 · Adding manual approval between Build and Deploy
+
+![Slide 25. Pipeline ordered as Check, Build, manual approval, and Deploy](./images/slide-25.png)
+
+The red outline identifies the manual approval node between Build and Deploy. Once checks and the build pass, the pipeline waits for approval before it can deploy. The approver can review the version, validation results, and target environment before the test release proceeds.
+
+First check the configured order, Check → Build → manual approval → Deploy. Then open a run and confirm that Deploy remains unstarted while approval is pending. The next slide shows that state in practice.
+
+### Slide 26 · Observing run #11 waiting for approval
+
+![Slide 26. Run #11 with Check and Build passed, approval pending, and Deploy unstarted](./images/slide-26.png)
+
+Run `#11` of `TripwiseHotelDemo-Pipeline-Test` comes from `feature/TXTP-7` and requests approval to release to the test environment on port `8089`. Any one approver can act. The UI offers approval and rejection.
+
+The four status cards show Check passed, Build passed, manual approval pending, and Deploy unstarted. The run verifies that approval pauses deployment. To verify a subsequent release, inspect the same run's approval record, final Deploy status, and service health result.
+
+## 5. Automated testing and defect resolution · Slides 27–34
+
+### Slide 27 · Entering the testing phase
+
+![Slide 27. Agenda highlighting testing and defect resolution](./images/slide-27.png)
+
+This phase establishes an automated baseline, then takes an issue observed in the UI through filing, diagnosis, repair, and regression on the deployed test environment. Review both automated coverage and the user journey, especially when browser storage contains a value created by an earlier version.
+
+### Slide 28 · Running two layers of tests with developer-test-agent
+
+![Slide 28. developer-test-agent execution and a 48-test passing result](./images/slide-28.png)
+
+码道 receives the test goal in natural language and assigns unit and API testing to `developer-test-agent`. The Java run uses `mvn -B test` and passes 37/37, including 20 new favorites tests (10 each for Service and Controller) and 17 existing regression tests. The separate API script `scripts/test_api.py` passes 11/11.
+
+The total is 37 + 11 = 48, with zero failures. Inspect the Java suite and API script results separately. The counts of 20 and 17 break down the Java total and show which tests cover new and existing behavior.
+
+### Slide 29 · Using the coverage report as a regression baseline
+
+![Slide 29. Generated report and four coverage metrics across 22 classes](./images/slide-29.png)
+
+The report is at `docs/hotel-favorite-test-report.md`, with measurements from JaCoCo 0.8.12 across 22 classes. Instruction coverage is 96.1%, branch coverage 88.5%, line coverage 93.2%, and method coverage 93.5%. Core classes such as `FavoriteService` and `FavoriteController` reach 100% on the reported metrics. Some entity code remains uncovered.
+
+Compare later pass counts and branch coverage over the same scope, and inspect the impact of uncovered code. Verify browser API availability and historical `localStorage` values with scenarios that specify the actual environment and data. The next defect shows how these conditions can affect the user.
+
+### Slide 30 · Observing a favorites request fail in the UI
+
+![Slide 30. Favorites error on the hotel card and natural-language defect report](./images/slide-30.png)
+
+Clicking the favorites button on a card produces an error saying the `X-Client-Id` format is invalid and the save failed. The left screenshot highlights the message and the entry point. The right side records the tester's request to track it in CodeArts Req.
+
+Capture the page, the action, the expected change in state, the actual error, and the test environment. The API response and header format guide the investigation. Existing browser storage is also part of the reproduction conditions.
+
+### Slide 31 · Creating and assigning product defect 71262779
+
+![Slide 31. CodeArts Req defect details, assignee, and corresponding list entry](./images/slide-31.png)
+
+码道 files Bug `71262779` and assigns it to developer `s00987564`. Its initial status is “New,” with high priority and “Important” severity. Cross-check the creation details and the list using the same ID.
+
+Read the Bug before analyzing the code, then map its symptoms to the frontend generator, backend validator, and regression evidence. The ID distinguishes the product issue from the operations incident on slide 38.
+
+### Slide 32 · Tracing clientId from browser generation to backend validation
+
+![Slide 32. Underscore in the fallback identifier, backend validation, and persistence causing HTTP 400](./images/slide-32.png)
+
+When `crypto.randomUUID` is unavailable, the fallback in `frontend/src/api/clientId.js` generates a `clientId` containing underscores. The value travels in `X-Client-Id` to `FavoriteController`. The backend accepts letters, digits, and hyphens. The analysis gives `[A-Za-z0-9-]{1,64}` as the rule to match. The request returns `400`.
+
+The invalid value is already stored in `localStorage`, so refreshing or clicking again sends it again. Regression needs to verify both that new fallback values satisfy the backend rule and that the updated UI detects and replaces historical invalid values.
+
+### Slide 33 · Fixing both new identifiers and existing stored values
+
+![Slide 33. Two clientId.js changes and five passing verification scenarios](./images/slide-33.png)
+
+The repair is in `frontend/src/api/clientId.js`. Fallback generation now uses letters, digits, and hyphens. When `getClientId()` reads from `localStorage`, it validates the character set and length, replaces invalid or overlong values, and keeps valid stored identifiers.
+
+The Vite build passes with 1671 modules. All 5 logic checks pass, covering a missing value, an invalid stored value, an overlong value, preservation of a valid value, and repeated fallback generation. The screenshot also records that the Bug was read back as “Resolved.” The next slide verifies the deployed version in the test environment.
+
+### Slide 34 · Deploying the fix and verifying favorites on the test environment
+
+![Slide 34. Pipeline #7 deployed successfully, with 37 passing tests and health on port 8089](./images/slide-34.png)
+
+The fix triggers CodeArts pipeline run `#7`. The slide shows successful code checks, 37 passing tests in Build, an updated SWR image, and a rebuilt test container. The health check on port `8089` returns `UP` and the deployment records `Deployment SUCCESS`.
+
+Test environment regression for Bug `71262779` passed, and the original issue was no longer reproducible. Use the pipeline record to confirm the deployed version, then save a hotel from its card and check the favorites list. The health check verifies readiness. The UI operation verifies recovery of the affected user flow.
+
+## 6. Operations diagnosis, recovery, and writeback · Slides 35–40
+
+### Slide 35 · Entering the operations phase
+
+![Slide 35. Agenda highlighting assisted operations diagnosis and issue resolution](./images/slide-35.png)
+
+The operations demo starts with a deliberate configuration fault in the test environment. The inputs to diagnosis are the run number, commit, failed stage, and raw logs. The results include an incident work item, revert commit, deployment result, and recovery evidence written back to the incident.
+
+First compare Check, Build, and Deploy, then identify the earliest failed Deploy step. This narrows the investigation to code validation, image delivery, container startup, or application dependencies.
+
+### Slide 36 · Finding the failed deployment step in the pipeline record
+
+![Slide 36. Run #8 passed Check and Build, then failed while recreating the app container](./images/slide-36.png)
+
+Run `#8` corresponds to commit `26e3450`. Check and Build pass. Deploy fails at step 3, `Recreate application container`. The demo commit changed the database address in `application.yml` to the unreachable host `10.255.255.1`. The app container starts and becomes `unhealthy`.
+
+Match the run to the commit diff, then inspect dependency and container health. The known fault lets the team check the diagnosis against the actual change to the application's database connection configuration.
+
+### Slide 37 · Verifying the failure against raw Docker Compose output
+
+![Slide 37. Successful SWR login and MySQL health, followed by app health timeout](./images/slide-37.png)
+
+The logs show successful SWR login and image pull, a `Healthy` MySQL container, and an application container marked `Started`. The app times out waiting to reach `healthy`. Deployment stops before the subsequent `/api/health` verification step.
+
+Identify the last success and first failure in timestamp order. Combined with the configuration diff, the evidence points to the application's path to the database. A healthy MySQL container and a working connection from the app container are separate checks.
+
+### Slide 38 · Filing operations incident 71262969 in CodeArts Req
+
+![Slide 38. Operations incident with parent requirement, assignee, and high priority](./images/slide-38.png)
+
+The incident is CodeArts Req Bug `71262969` under parent requirement `71261784` and “Sprint 1 - 酒店收藏” (Sprint 1 - Hotel Favorites). It is assigned to `s00988766`, with high priority, “Important” severity, and initial status “New.” The description includes the symptom, evidence, root cause, possible actions by risk, and acceptance criteria.
+
+Compare the receipt, work item details, and defect list for the ID, owner, and parent. Keep the reference connecting run `#8` to commit `26e3450` so the same issue can hold the failure and recovery evidence.
+
+### Slide 39 · Reverting the fault and verifying the recovery deployment
+
+![Slide 39. Revert commit, run #9, release 10, and healthy application and database](./images/slide-39.png)
+
+The demo runs `git revert 26e3450`, producing revert commit `2a072cc`. After the push, pipeline run `#9` is `COMPLETED`, release 10 is `succeeded`, and the deployment reports `Deployment SUCCESS (TEST)`.
+
+The logs show a successful SWR login, MySQL `healthy`, and the app container `Up (healthy)`. On test port `8089`, `/api/health` returns `code: 0`, `status: UP`, and `database: UP`. These checks connect the revert to the deployed version and verify dependency recovery.
+
+### Slide 40 · Writing recovery evidence back and reading the status
+
+![Slide 40. Processing notes, recovery evidence, and Resolved status for incident 71262969](./images/slide-40.png)
+
+After confirming recovery, 码道 keeps the original description and appends the actions and verification results. The notes record the `git revert`, push, run `#9`, release 10, deployment result, and app and database health. Work item `71262969` moves from “New” (1) to “Resolved” (3), as verified in the console and readback.
+
+Start with the incident and follow it to the successful run and revert commit. Then compare the original failed run and logs. The creation on slide 38 and the writeback here preserve the record from detection through recovery.
+
+## 7. Appendix · Slide 41
+
+### Slide 41 · Clarifying where users can remove a favorite
+
+![Slide 41. The user requests removal of saved hotels and 码道 asks which entry points should offer it](./images/slide-41.png)
+
+The user asks to let people remove a hotel they have saved. Question 1 of 2 asks which entry points should support removal. The options are the hotel-list star, details dialog, and favorites list together, just the hotel-list star and details dialog, just the favorites list, or another option. The first option is recommended in the prompt, and the screenshot shows no selection.
+
+This clarifies which UI surfaces expose removal. Slide 07 covers the planned delete operation and regression cases. Once the entry points are confirmed, acceptance criteria can cover synchronized state on the card and in the dialog, removal from the favorites list, persistence after refresh, and rollback if the request fails.
+
+## Verifying the demo against the evidence
+
+Verification requires access to the relevant Jira and CodeArts projects and the test environment. Running tests also requires the TripwiseHotelDemo source and its existing build environment. The commands and paths below refer to the demo repository.
+
+| What to verify | Steps | Expected evidence |
+| --- | --- | --- |
+| Requirement and sprint | Open Jira `TXTP-7` and Story `71261784`, then inspect the three child items and Sprint `21786251`. | Jira uses type `Idea`, the Story preserves its source, the Tasks share a parent, and sprint and assignee values match slide 13 for all four items. |
+| Favorites and regression | Run `mvn -B test` in the backend, run `scripts/test_api.py` with existing project settings, and run `npm run build` in the frontend. | The baseline is 37/37 Java and 11/11 API tests. In the UI, check synchronized card and dialog state, persistence across refresh, list content, and rollback on failure. |
+| Automated gate and manual approval | Review the city-list failure and run `#11` separately. | A failed test makes Build fail and blocks Deploy. With approval pending, Build has passed and Deploy remains unstarted. |
+| Favorites defect regression | Check Bug `71262779`, pipeline run `#7`, and the fixed test UI. | Invalid stored identifiers are regenerated, valid ones are kept, the favorites action works, and deployment and health checks pass. |
+| Operations recovery | Match incident `71262969` to run `#8`, commit `26e3450`, revert `2a072cc`, run `#9`, and release 10. | The failed step is the container health wait. After recovery, `status` and `database` are both `UP`, and the issue reads back as “Resolved.” |
