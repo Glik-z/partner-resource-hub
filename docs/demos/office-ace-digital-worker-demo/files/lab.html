@@ -1,0 +1,197 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Office Ace · Teach once, replay locally</title>
+<style>
+
+*{box-sizing:border-box}html{scroll-padding-top:24px}body{margin:0;background:#f6f7fb;color:#0f1b2d;font:16px/1.65 Inter,-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif}
+main{max-width:1208px;padding:36px 24px 80px;margin:auto}header{padding-bottom:28px;border-bottom:1px solid #0f1b2d17}small,footer,.meta{font-size:13.5px;color:#64748b}small{display:block;margin-bottom:24px}
+code,pre{font:14px/1.7 Consolas,monospace}code{padding:2px 6px;background:#eef1f7;border-radius:6px;color:#0f1b2d}pre{background:#0d1729;color:#dbe6f7;padding:18px 20px;overflow:auto;border-radius:10px}
+:root{--red:#c7000b;--ink:#102039;--line:#dde3ed;--ok:#007358}
+main{padding-top:25px;max-width:1170px}button,select{line-height:1.5;font-family:inherit;font-size:14px;font-weight:600;background:white;color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:10px 14px;cursor:pointer}
+button:hover:not(:disabled),select:hover{border-color:#71859d}button:focus-visible,select:focus-visible{outline:3px solid #398aff}button:disabled{opacity:.46;cursor:default}button.primary{background:var(--red);color:white;border-color:var(--red)}button.dark{background:#152640;color:white}
+button[aria-pressed=true]{color:#a80009;background:#fff2f3;border-color:#e27077}header{padding-bottom:18px;border:0}header p{margin:9px 0 14px;max-width:none}header small{margin-bottom:17px}h1{font-size:clamp(27px,3.3vw,43px);margin:8px 0}#lang{float:right;padding:6px 13px}
+.note{border-left:3px solid #f5653e;background:#fff3ea;color:#734128;font-size:13.5px;padding:9px 12px;border-radius:0 8px 8px 0}
+.workspace{background:white;border:1px solid var(--line);border-radius:16px;box-shadow:0 8px 24px #12203a0b;overflow:hidden}
+.bar,.row,.actions,.head,.top{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}.bar{padding:14px 20px;border-bottom:1px solid var(--line);font-weight:700}.actions{justify-content:flex-start;gap:7px}.sub{color:#64748b;font-size:13px;font-weight:400}
+.layout{display:grid;grid-template-columns:1.22fr 1fr}.left{padding:21px;background:#eef2f8}.right{padding:21px;min-width:0}.panel{background:white;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.top{background:radial-gradient(ellipse at top right,#314b6e,#101e34);color:white;padding:13px 18px;font:600 14px Consolas;letter-spacing:1px}.top svg{vertical-align:middle;margin-right:8px}.top span{color:#c3d4e9;font-size:12px}
+.form{padding:15px 18px 18px}.form label,.lbl{display:block;font-size:13px;color:#53647c;font-weight:600;margin-bottom:6px}.group{margin-bottom:14px}.group button{flex:1;white-space:nowrap}.form button{padding:9px 12px}
+#receipt{background:#f6f7fb;padding:12px 14px;border:1px dashed #ccd6e4;border-radius:9px;font:14px/1.6 Consolas,monospace;min-height:63px;display:flex;align-items:center;overflow-wrap:anywhere}
+#receipt.empty{font-size:14px;line-height:1.5;font-family:inherit;color:#63758e}.head{margin-bottom:12px}.head b{font-size:17px}.pill{padding:3px 9px;border-radius:6px;font-size:12px;font-weight:600;background:#eaf1ff;color:#2458ad}.live{color:#b40009;background:#fff0f1}.ok{color:var(--ok);background:#e7f7ef}.pause{color:#904711;background:#fff1de}
+.step{display:flex;align-items:center;gap:10px;min-height:43px;font-size:14px;border-bottom:1px solid #edf0f5}.step i{border-radius:50%;background:#eef1f7;color:#53647c;font:13px/24px Consolas;text-align:center;width:24px;flex-shrink:0}.step.done i{background:#d9f5ea;color:#056b55}.step code{margin-left:auto;overflow-wrap:anywhere;font-size:13px}
+#message{padding:12px 14px;border-radius:8px;line-height:1.65;font-size:14px;margin:12px 0;background:#edf3fb;min-height:68px}#message.ok{background:#e7f7ef}#message.pause{background:#fff1de}#message.live{background:#fff0f1}
+#results{padding:14px 20px;border-top:1px solid var(--line);font-size:14px}.history{padding:6px 0;border-bottom:1px solid #eef1f8;font-size:13px}
+.fields{display:flex;gap:10px;flex-wrap:wrap}.fields label{flex:1;font-size:13px;color:#50627e}.fields select{display:block;width:100%;margin-top:4px;min-width:85px;padding:7px}
+.fields label:last-child{flex-basis:100%}#memory{margin:10px 0 0;line-height:1.5}#guided{font-size:14px;margin:12px 1px 0;min-height:22px;color:#41516b}article{max-width:900px;margin:auto}summary{color:#b6000c;cursor:pointer;font-weight:600}details{margin:16px 0}pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;max-height:420px}footer{border-top:1px solid var(--line);padding-top:15px;margin-top:30px}
+[hidden]{display:none!important}.flash{outline:3px solid #2982eb;outline-offset:2px}
+@media(max-width:860px){.layout{grid-template-columns:1fr}.left,.right,.bar{padding:14px}.form{padding:12px}.bar{gap:7px}.group button{padding:9px 7px}main{padding:17px 12px}button{padding:9px 11px}.actions{gap:5px}.top{padding:12px}.sub{font-size:12px}header small{font-size:12px}}
+.subhead{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px}
+
+main{padding:12px;overflow-wrap:anywhere}
+.subhead{margin:0 0 12px;flex-wrap:wrap;gap:8px}
+h2{font-size:18px;margin:0}
+footer,details{margin:14px 0 0}
+summary{cursor:pointer}
+pre{white-space:pre-wrap;overflow-wrap:anywhere}
+.layout>*{min-width:0}
+@media(max-width:480px){main{padding:6px}.step{flex-wrap:wrap}.fields select{max-width:100%}.bar,.top{gap:8px}}
+</style>
+<main id="app"></main>
+<script>
+'use strict';
+const $=s=>document.getElementById(s),q=new URLSearchParams(location.search),native=q.get('mode')==='test';
+let en=native?q.get('lang')!=='zh':document.documentElement.dataset.locale ? document.documentElement.dataset.locale==='en' : location.hash==='#en'||(location.hash!=='#zh'&&!navigator.language.startsWith('zh'));
+const t=(a,b)=>en?b:a, regions=['APAC','EMEA','LATAM'],months=['2026-04','2026-05','2026-06'],types=['FINAL','USAGE'];
+const labels={FINAL:['月度账单','Monthly invoice','费用结算单','Billing statement'],USAGE:['资源用量','Resource usage','用量清单','Usage report']};
+const key='officeace-local-training-v1',aliasKey=key+'-aliases';
+let saved=true;
+function get(k){try{return JSON.parse(localStorage.getItem(k))}catch{return null}}
+function put(k,v){if(native)return;try{localStorage.setItem(k,JSON.stringify(v))}catch{saved=false}}
+function valid(s){return s&&s.version===1&&regions.includes(s.region)&&months.includes(s.month)&&types.includes(s.task)&&Array.isArray(s.steps)&&['region,month,open','month,region,open'].includes(s.steps.join(','))&&s.steps.length===3}
+let skill=native?null:get(key);if(!valid(skill))skill=null;
+let known=native?{}:get(aliasKey)||{};if(typeof known!=='object'||Array.isArray(known))known={};
+let batch=false,batchText='';let phase=skill?'ready':'idle',log=[],picked={},receipt='',busy=false,scene=native?q.get('scene')||'normal':'normal',history=[],target={},pending=false,info='',tone='',progress=0;
+const scenes=()=>({normal:t('原始页面','Original'),move:t('改版 · 调换顺序','Reordered controls'),rename:t('改名 · 等待人工确认','Renamed · ask for help'),duplicate:t('同名入口 · 暂停','Duplicate · pause'),stale:t('返回错误月份 · 拒收','Wrong month · reject')});
+function targetDefaults(){if(skill?.task==='USAGE'&&skill.region==='LATAM'&&skill.month==='2026-06'){target={region:'EMEA',month:'2026-05'};return}if(skill)target={region:regions[(regions.indexOf(skill.region)+1)%3],month:months[(months.indexOf(skill.month)+1)%3]}}
+targetDefaults();
+function build(){
+ if(native){phase="idle";if(scene==="duplicate")skill={task:q.get("task")};$("app").innerHTML='<div class="panel form"><h2>Cloud Lab · Demo</h2><div id="controls"></div><div id="receipt"></div></div>';controls();return}
+ document.documentElement.lang=en?'en':'zh-CN';
+ $('app').innerHTML=`
+
+ <div class="subhead"><h2>${t('教它查用量或账单','Teach a usage or invoice lookup')}</h2><button id="lang" onclick="changeLang()">${t('English','中文')}</button></div>
+ <div class="workspace"><div class="bar"><span id="status"></span><div class="actions"><button id="auto" onclick="autoDemo()">▷　${t('看一次示范','Watch a demo')}</button><button id="teach" class="primary" onclick="teach()"></button></div></div>
+ <div class="layout"><div class="left"><div class="panel">
+ <div class="top"><b><svg width="24" height="22" viewBox="0 0 24 22" fill="none" stroke="#ff9975" stroke-width="2"><path d="M1 6L12 1 23 6 12 11Z M1 11L12 16 23 11 M1 16L12 21 23 16"/></svg>CLOUD LAB</b><span>READ ONLY　/　DEMO</span></div>
+ <div class="form"><div id="controls"></div><div class="lbl">${t('页面原始读数','Raw page result')}</div><div id="receipt"></div></div></div>
+ <div id="guided"></div></div>
+ <div class="right"><div class="head"><b id="name"></b><span class="pill" id="pill"></span></div>
+ <div id="steps"></div>
+ <div id="args"><div class="fields"><label>${t('目标地区','Target region')}<select id="region"></select></label><label>${t('目标月份','Target month')}<select id="month"></select></label><label>${t('模拟页面变化','Simulate a change')}<select id="scene"></select></label></div></div>
+ <div id="message" role="status"></div>
+ <div class="actions"><button id="generate" class="primary" onclick="generate()">${t('生成数字员工','Generate skill')}</button><button id="run" class="primary" onclick="run()">▶　${t('执行任务','Run skill')}</button><button id="batch" onclick="allRegions()">${t('汇总三个地区','Run all regions')}</button><button id="approve" class="dark" onclick="run(true)">${t('确认别名并复试','Approve and retry')}</button><button id="export" onclick="download()">${t('导出 SKILL.md','Export SKILL.md')}</button></div>
+ <div id="memory" class="sub"></div></div></div><div id="results"></div></div>
+ <article><details id="code"><summary>${t('查看自动生成的 Skill 与参数','Inspect the generated skill and parameters')}</summary><pre id="source"></pre></details>
+ <footer><button onclick="forget()" id="forget">${t('清空本页技能和记忆','Clear this demo’s skill and memory')}</button>　${t('以上内容为中国站实测，仅供参考。演示使用模拟数据。','China-site tests for reference only. Simulated data.')}</footer></article>`;
+ for(const [id,opts] of [['region',regions],['month',months],['scene',Object.keys(scenes())]]){
+  $(id).replaceChildren(...opts.map(v=>new Option(id==='scene'?scenes()[v]:v,v)));$(id).value=id==='scene'?scene:target[id]||opts[0];
+  $(id).onchange=()=>{if(id==='scene')scene=$(id).value;else target[id]=$(id).value;resetPanel();draw()}
+ }
+ draw()
+}
+function resetPanel(){if(!batch)batchText='';pending=false;info='';tone='';picked={};receipt='';progress=0}
+function changeLang(){if(busy)return;en=!en;resetPanel();if(phase==='record')log=[];build()}
+function teach(){if(busy)return;phase='record';scene='normal';log=[];resetPanel();build()}
+function forget(){if(busy||!confirm(t('清除本演示保存在浏览器中的技能和别名？','Clear saved skill and aliases for this demo?')))return;known={};skill=null;history=[];log=[];put(key,null);put(aliasKey,{});phase='idle';scene='normal';resetPanel();build()}
+function controls(){
+ const box=$('controls');box.replaceChildren();
+ for(const [k,list,caption] of [['region',regions,t('地区','Region')],['month',months,t('月份','Month')],['open',types,t('查询入口','Report')]]){
+  let a=[...list];if(scene==='move')a.reverse();if(k==='open'&&scene==='duplicate'&&skill)a.push(skill.task);
+  let g=document.createElement('div');g.className='actions group';let l=document.createElement('div');l.className='lbl';l.textContent=caption;box.append(l,g);
+  a.forEach(v=>{
+   let b=document.createElement('button');b.textContent=k==='open'?labels[v][(en?1:0)+(scene==='rename'?2:0)]:v;
+   b.setAttribute('aria-pressed',picked[k]===v);b.disabled=!native&&phase!=='record'&&!busy;
+   b.onclick=e=>{if(!native&&((busy&&e.isTrusted)||(!busy&&phase!=='record')))return;action(k,v)};g.append(b)
+  })
+ }
+ $('receipt').textContent=receipt||t('选择地区和月份，再打开一份报告。','Choose a region and month, then open a report.');
+ $('receipt').className=receipt?'':'empty'
+}
+function action(k,v){
+ if(k==='open'&&(!picked.region||!picked.month)){info=t('请先选择地区和月份。','Choose both fields first.');tone='pause';draw();return}
+ if(phase==='record'){
+ log=log.filter(a=>a!==k&&a!=='open');log.push(k);info='';tone=''
+ }
+ picked[k]=v;receipt='';
+ if(k!=='open')delete picked.open;
+ else{
+ const m=scene==='stale'?months[(months.indexOf(picked.month)+2)%3]:picked.month;
+ const amount=(v==='FINAL'?12840:730)+(v==='FINAL'?2130:70)*regions.indexOf(picked.region)+(v==='FINAL'?180:15)*months.indexOf(m);
+ receipt=[picked.region,m,v,(v==='FINAL'?'USD ':'HOURS ')+amount].join(' | ')
+ }
+ draw()
+}
+function makeSkill(){return {version:1,task:picked.open,steps:log.slice(),region:picked.region,month:picked.month}}
+function verify(s,r,m){let z=receipt.split(' | ');return z.length===4&&z[0]===r&&z[1]===m&&z[2]===s.task&&(s.task==='FINAL'?/^USD [0-9]+$/:/^HOURS [0-9]+$/).test(z[3])}
+function generate(){
+ if(!valid(makeSkill())||!verify(makeSkill(),picked.region,picked.month))return;
+ skill=makeSkill();phase='ready';put(key,skill);targetDefaults();info=t('技能已生成。试试新的查询参数。','Skill generated. Try the new parameters.');tone='ok';build()
+}
+function md(){
+ if(!skill)return t('完成演示后在此查看。','Teach a task first.');
+ let s={...skill,aliases:labels[skill.task].filter((a,i)=>i<2||known[a]===skill.task)};
+ return ['---','name: officeace-apprentice','description: Replay the demonstrated read-only '+s.task+' report lookup in the local Office Ace training console.','---','','# Office Ace · '+s.task,'','Ask for region and month. Use the companion runner only against the bundled local training page. Never submit, pay or modify accounts.','',...s.steps.map((v,i)=>(i+1)+'. '+(v==='open'?'Open exactly one approved report label. Stop on zero or multiple matches.':'Select {{'+v+'}}.')),'','Check region, month, '+s.task+' and '+(s.task==='FINAL'?'USD':'HOURS')+' followed by an integer. Do not report mismatches.','','Example manifest for a compatible local runner. The runner is not included in this browser demo.','','~~~json',JSON.stringify(s),'~~~'].join('\n')
+}
+function download(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([md()],{type:'text/markdown;charset=utf-8'}));a.download='SKILL.md';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}
+const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+function matches(names){return [...document.querySelectorAll('#controls button')].filter(b=>names.includes(b.textContent))}
+async function press(b){b.classList.add('flash');await delay(450);b.click();await delay(180)}
+async function autoDemo(){
+ if(busy)return;teach();busy=true;draw();
+ try{for(const label of ['2026-06','LATAM',labels.USAGE[en?1:0]])await press(matches([label])[0]);generate()}
+ finally{busy=false;draw()}
+}
+async function allRegions(){
+ if(batch||busy||!skill)return;
+ batch=true;batchText='';let sum=0,count=0;
+ try{
+ for(const region of regions){
+ target.region=region;$('region').value=region;
+ await run(false,true);
+ if(tone!=='ok')break;
+ sum+=Number(receipt.split(' ').pop());count++;
+ }
+ batchText=count===3?t('三个地区合计','Total across regions')+' · '+target.month+' · '+(skill.task==='FINAL'?'USD ':'HOURS ')+sum.toLocaleString('en-US'):t('批次已暂停，未生成合计。','Batch paused. No total was produced.')
+ }finally{batch=false;draw()}
+}
+async function run(approved=false,group=false){
+ if((batch&&!group)||busy||!skill||(approved&&!pending))return;
+ const s=skill,a=labels[s.task],extra=a[en?3:2];resetPanel();busy=true;draw();
+ try{
+ for(const k of s.steps){
+ const names=k==='open'?a.filter((v,i)=>i<2||known[v]===s.task||(approved&&v===extra)):[target[k]];
+ const hits=matches(names);
+ if(hits.length!==1){
+ pending=k==='open'&&hits.length===0&&matches([extra]).length===1;
+ info=pending?t('找不到原入口。确认“'+extra+'”与“'+a[0]+'”是同一项吗？','Is “'+extra+'” the new label for “'+a[1]+'”?'):t('发现 '+hits.length+' 个匹配入口，已停止，未读取报告。',hits.length+' matches. Stopped before reading a report.');
+ tone='pause';return
+ }
+ await press(hits[0]);progress++;draw()
+ }
+ if(!verify(s,target.region,target.month)){info=t('核验未通过。期望月份 '+target.month+'，读数已隔离。','Verification failed. Expected '+target.month+'. Result withheld.');tone='live';return}
+ if(approved){known[extra]=s.task;put(aliasKey,known)}
+ info=t('核验通过 · ','Verified · ')+receipt+(approved?t('。已记住新名称。',' · Alias learned.'):'');tone='ok';
+ history.unshift({value:receipt,scene});history=history.slice(0,5)
+ }finally{busy=false;draw()}
+}
+function draw(){
+ if(native){controls();return}
+ const ready=phase==='ready',rec=phase==='record',list=ready?skill.steps:log;
+ controls();
+ $('status').textContent=ready?t('02　独立执行','02　Run independently'):t('01　教它做一次','01　Teach by example');
+ $('teach').textContent=rec?t('重新录制','Restart'):ready?t('教新任务','Teach another task'):t('开始演示','Start teaching');
+ $('teach').className=ready?'':'primary';
+ for(let id of ['teach','auto','lang','region','month','scene','forget','run','export','approve'])$(id).disabled=busy;
+ $('auto').hidden=rec;$('args').hidden=!ready;$('generate').hidden=!rec;$('generate').disabled=busy||!valid(makeSkill());
+ $('batch').hidden=$('run').hidden=$('export').hidden=!ready;$('batch').disabled=busy||batch;$('approve').hidden=!pending;
+ $('name').textContent=ready?(skill.task==='FINAL'?t('账单核验员','Invoice assistant'):t('用量核验员','Usage assistant')):t('动作记录','Action log');
+ $('pill').textContent=busy?t('执行中','Running'):rec?t('● 录制中','● Recording'):ready?t('本地 Skill','Local skill'):t('未开始','Ready');
+ $('pill').className='pill '+(rec?'live':ready?'ok':'');
+ $('steps').replaceChildren();
+ const full=[...list,...['region','month','open'].filter(k=>!list.includes(k))];
+ full.forEach((k,i)=>{
+ const line=document.createElement('div'),done=ready?progress>i:list.includes(k);
+ line.className='step'+(done?' done':'');
+ const title={region:t('选择地区','Select region'),month:t('选择月份','Select month'),open:t('打开报告','Open report')}[k];
+ let value=ready?(k==='open'?skill.task:'{{'+k+'}}'):picked[k]||'—';
+ line.innerHTML='<i>'+(done?'✓':i+1)+'</i>'+title+'<code>'+value+'</code>';$('steps').append(line)
+ });
+ $('guided').textContent=ready?t('示范样本：','Demonstration: ')+skill.region+' · '+skill.month+' · '+skill.task:rec?t('只记录上方控件。可重新选择，保留最后一次有效操作。','Only these controls are recorded. The last valid selection wins.'):t('点“开始演示”亲自操作，或点“看一次示范”自动走一遍。','Choose Start teaching or watch a guided demonstration.');
+ $('message').className=tone;
+ $('message').textContent=info||(busy?t('正在定位并核对…','Locating controls…'):ready?t('可换地区、月份，或模拟一次页面改版。','Change the parameters or simulate a redesign.'):rec?(list.length===3?t('录制完成。确认后生成 Skill。','Recording complete. Generate your skill.'):t('选择地区、月份和一份报告。','Select region, month and report.')):t('示范一次查询，系统会把地区和月份变成可复用参数。','Demonstrate one lookup to turn the region and month into reusable fields.'));
+ const aliases=ready?labels[skill.task].slice(2).filter(a=>known[a]===skill.task):[];
+ $('memory').textContent=(saved?'':t('仅本次会话有效。','Session only. '))+(aliases.length?t('已验证别名：','Verified aliases: ')+aliases.join(' · '):'');
+ $('source').textContent=md();
+ $('results').hidden=!history.length&&!batchText;$('results').innerHTML=(batchText?'<div class="ok" style="padding:8px;margin-bottom:10px"><strong>'+batchText+'</strong></div>':'')+'<b>'+t('本次会话已核验的结果 · 最近 5 条','Verified this session · Last five')+'</b>'+history.map(x=>'<div class="history">'+scenes()[x.scene]+'　'+x.value+'</div>').join('')
+}
+build()
+</script></html>
+
